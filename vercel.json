@@ -1,6 +1,7 @@
 {
   "framework": "vite",
   "installCommand": "npm install --legacy-peer-deps",
+  "functions": { "api/dollars.js": { "maxDuration": 120 } },
   "redirects": [
     { "source": "/(.*)", "has": [{ "type": "host", "value": "www.jellypay.fun" }], "destination": "https://jellypay.fun/$1", "permanent": true }
   ],

@@ -40,6 +40,19 @@ Then run `npm test` and `npm run test:live`, commit and redeploy.
 - `public/bitrefill-client.json` names JellyPay to Bitrefill. Orders stop working if it moves.
 - Bitrefill allows 30 requests a minute. Past that, buyers are told the store is busy. Ask Bitrefill for more before a big launch.
 
+## Store orders and cash
+
+`#order` pays a store order and `#cash` sends someone dollars, both with any coin JellyPay takes. [Laso Finance](https://docs.laso.finance) makes the card or sends the cash, and JellyPay adds no fee.
+
+- There are two approvals. The first swaps the coin to USDC inside the payer's own wallet. The second pays Laso the exact price in USDC with [x402](https://www.x402.org), and Laso covers Solana's fee. Paying in USDC skips the first.
+- `src/lib/dollars.ts` refuses to pay unless the address, coin and price are the ones it expects. If Laso changes its address, `LASO_WALLET` has to be checked and updated by hand.
+- Laso's payment format has no room for the JellyPay tag, so these payments aren't on the public list.
+- `api/dollars.js` passes messages to Laso, because Laso doesn't take calls from other websites. Card numbers, names and sign-ins go through it and are never stored or logged.
+- If an answer gets lost, the page looks the payment up on Solana before it says whether anyone was charged.
+- Money that Laso took but couldn't use can be sent back to the payer's wallet from the same page.
+- Limits are in both `src/lib/dollars.ts` and `api/dollars.js`. `npm test` fails if they differ.
+- Set `LASO_PARTNER` in Vercel if Laso gives JellyPay a partner id. Without one, Laso limits how many new people can start in a day from one server.
+
 ## Charities
 
 `#give` pays a charity with any coin JellyPay takes. One transaction swaps the coin to SOL and sends the exact amount to the charity. JellyPay takes nothing and never holds the money.

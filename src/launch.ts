@@ -29,3 +29,6 @@ export const CARDS_ON: boolean = false
 
 /** The Jelly Market. The page is always at #market. This puts it in the menu and on the front page. */
 export const MARKET_ON: boolean = false
+
+/** Paying store orders and sending cash. The pages are always at #order and #cash. This puts them in the menu and on the front page. */
+export const DOLLARS_ON: boolean = false

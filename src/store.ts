@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react'
 import type { CardState } from './lib/cards'
+import type { Kind } from './lib/dollars'
 import type { PayRequest } from './lib/request'
 import type { Verdict } from './lib/pay'
 import type { TokenId } from './lib/tokens'
@@ -52,4 +53,34 @@ export function useCards() {
     return next
   }), [])
   return { cards, change }
+}
+
+/**
+ * A store order or cash that was paid for. Card numbers and sign-ins are never kept here. A cash link is, because
+ * nobody can look it up again and losing it would lose the money.
+ */
+export interface DollarOrder {
+  id: string; kind: Kind; cents: number; at: number; owner: string; to?: string
+  nonce: string; until: number; state: 'paying' | 'paid' | 'stuck'
+  signature?: string; card?: string; link?: string; payout?: string
+}
+
+const DOLLARS_KEY = 'jellypay.dollars.v1'
+const loadDollars = (): DollarOrder[] => {
+  try {
+    const v = JSON.parse(localStorage.getItem(DOLLARS_KEY) ?? '[]')
+    return Array.isArray(v) ? v : []
+  } catch {
+    return []
+  }
+}
+
+export function useDollars() {
+  const [orders, set] = useState(loadDollars)
+  const change = useCallback((f: (o: DollarOrder[]) => DollarOrder[]) => set((old) => {
+    const next = f(old).slice(0, 100)
+    try { localStorage.setItem(DOLLARS_KEY, JSON.stringify(next)) } catch { /* Private mode: keep it for this visit. */ }
+    return next
+  }), [])
+  return { orders, change }
 }

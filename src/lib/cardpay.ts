@@ -78,13 +78,27 @@ function explain(text: string, token: Token) {
   return REJECTED
 }
 
-const amountIn = (data?: string[]) => { const d = Buffer.from(data?.[0] ?? '', 'base64'); return d.length >= 72 ? d.readBigUInt64LE(64) : 0n }
+const amountAt = (d?: Buffer) => (d && d.length >= 72 ? Buffer.from(d).readBigUInt64LE(64) : 0n)
+const amountIn = (data?: string[]) => amountAt(Buffer.from(data?.[0] ?? '', 'base64'))
 
-export async function buildCardPayment(connection: Connection, p: { from: PublicKey; to: string; units: bigint; quote: Quote; price?: number; goal?: Goal }) {
-  const to = new PublicKey(p.to), { token } = p.quote, goal = p.goal ?? DOLLARS, native = goal.token.program === 'native'
+interface Job { from: PublicKey; units: bigint; quote: Quote; price?: number }
+
+export async function buildCardPayment(connection: Connection, p: Job & { to: string; goal?: Goal }) {
+  const to = new PublicKey(p.to)
   if (!PublicKey.isOnCurve(to.toBytes()) || to.equals(p.from)) throw new PayError('That address can’t be paid safely, so nothing was sent.')
-  const mine = getAssociatedTokenAddressSync(USDC, p.from), theirs = getAssociatedTokenAddressSync(USDC, to)
-  const pay = native ? [tagPayment(SystemProgram.transfer({ fromPubkey: p.from, toPubkey: to, lamports: p.units }))]
+  return build(connection, p, to, p.goal ?? DOLLARS)
+}
+
+/** Only the first half: the coin becomes at least this much USDC, and it stays in the same wallet. */
+export async function buildSwap(connection: Connection, p: Job) {
+  if (!p.quote.route) throw new PayError('This is already in dollars, so there is nothing to swap.')
+  return build(connection, p, null, DOLLARS)
+}
+
+async function build(connection: Connection, p: Job, to: PublicKey | null, goal: Goal) {
+  const { token } = p.quote, native = goal.token.program === 'native'
+  const mine = getAssociatedTokenAddressSync(USDC, p.from), theirs = to ? getAssociatedTokenAddressSync(USDC, to) : mine
+  const pay = !to ? [] : native ? [tagPayment(SystemProgram.transfer({ fromPubkey: p.from, toPubkey: to, lamports: p.units }))]
     : [createAssociatedTokenAccountIdempotentInstruction(p.from, theirs, to, USDC), tagPayment(createTransferCheckedInstruction(mine, USDC, theirs, p.from, p.units, 6))]
   let quote = p.quote
 
@@ -118,8 +132,10 @@ export async function buildCardPayment(connection: Connection, p: { from: Public
     try { size = trial.serialize().length } catch { /* Too big to even write down. */ }
     if (size > 1232) { if (!quote.route) break; n++; continue }
 
-    const had = native ? BigInt((await connection.getAccountInfo(to, 'confirmed'))?.lamports ?? 0) : 0n
-    const sim = await connection.simulateTransaction(trial, { sigVerify: false, replaceRecentBlockhash: true, commitment: 'confirmed', accounts: { encoding: 'base64', addresses: [(native ? to : theirs).toBase58()] } })
+    const watch = native && to ? to : theirs
+    const start = native || !to ? await connection.getAccountInfo(watch, 'confirmed') : null
+    const had = native ? BigInt(start?.lamports ?? 0) : amountAt(start?.data)
+    const sim = await connection.simulateTransaction(trial, { sigVerify: false, replaceRecentBlockhash: true, commitment: 'confirmed', accounts: { encoding: 'base64', addresses: [watch.toBase58()] } })
     if (sim.value.err) {
       const text = JSON.stringify(sim.value.err) + (sim.value.logs ?? []).join('\n')
       const why = explain(text, token), broken = why === REJECTED
@@ -130,7 +146,8 @@ export async function buildCardPayment(connection: Connection, p: { from: Public
       throw new PayError(why)
     }
     const landed = sim.value.accounts?.[0]
-    if (native ? BigInt(landed?.lamports ?? 0) - had < p.units : amountIn(landed?.data) !== p.units) throw new PayError('A test run didn’t pay the exact price, so nothing was sent. Try again.')
+    if (!to && amountIn(landed?.data) - had < p.units) throw new PayError('A test run of the swap came up short, so nothing was sent. Try again.')
+    if (to && (native ? BigInt(landed?.lamports ?? 0) - had < p.units : amountIn(landed?.data) !== p.units)) throw new PayError('A test run didn’t pay the exact price, so nothing was sent. Try again.')
     return { tx: make(Math.min(1_400_000, Math.ceil((sim.value.unitsConsumed ?? 1_000_000) * 1.3) + 10_000)), lastValidBlockHeight: latest.lastValidBlockHeight, quote }
   }
   throw new PayError(`${token.symbol} can’t be swapped and paid in one go right now. Pick another coin.`)
