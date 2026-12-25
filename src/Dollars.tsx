@@ -154,7 +154,7 @@ function PayBox({ children, order, ok, onCheck, before, onSave, onDrop, onDone, 
           <li data-state={swapped ? 'done' : 'now'}><b>Swap to dollars</b><span>{swapped ? `${showUsd(Number(cost) / 1e6)} is in your wallet as USDC` : `${quote ? `${showUnits(quote.spend, t.decimals)} ` : ''}${t.symbol}`}</span></li>
           <li data-state={swapped ? 'now' : 'next'}><b>Pay {LASO}</b><span>{showUsd(Number(cost) / 1e6)}, and they cover Solana’s fee</span></li>
         </ol>
-      ) : choosing ? <TokenPicker value={token} onChange={(x) => { setToken(x as TokenId); saveCoin(x as TokenId); setChoosing(false); setError(null) }} balances={balances} prices={prices} /> : (
+      ) : choosing ? <TokenPicker value={token} onChange={(x) => { setToken(x as TokenId); if (x !== token) setQuote(null); saveCoin(x as TokenId); setChoosing(false); setError(null) }} balances={balances} prices={prices} /> : (
         <button type="button" className="coin-row" disabled={!!busy} onClick={() => setChoosing(true)}>
           <Mark id={token} /><span><b>{quote ? `${showUnits(quote.spend, t.decimals)} ${t.symbol}` : t.symbol}</b>
             <small>{!ok ? balances ? `${showUnits(balances[token], t.decimals)} available` : 'Pay with this coin' : !quote ? quoteError ? 'No price' : 'Getting the price…' : `${dollars ? `About ${showUsd(dollars)}` : 'At the live price'}${balances ? `, ${showUnits(balances[token], t.decimals)} available` : ''}`}</small></span><u>Change</u>
