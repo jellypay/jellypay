@@ -13,9 +13,10 @@ const COIN_KEY = 'jellypay.coin'
 export const savedCoin = (): TokenId => TOKENS.find((t) => t.id === localStorage.getItem(COIN_KEY))?.id ?? 'jelly'
 export const saveCoin = (id: TokenId) => localStorage.setItem(COIN_KEY, id)
 
+/** Sends the form it is in, unless it is given something else to do. */
 export function PayWithJelly({ disabled, onClick, children = 'Pay with Jelly' }: { disabled?: boolean; onClick?: () => void; children?: ReactNode }) {
   return (
-    <button type="button" className="button jelly-button" disabled={disabled} onClick={onClick}>
+    <button type={onClick ? 'button' : 'submit'} className="button jelly-button" disabled={disabled} onClick={onClick}>
       <svg width="26" height="24" viewBox="8 10 48 40" aria-hidden="true"><path fill="#ff5c93" d="M10 43C10 22 19 12 32 12s22 10 22 31c0 5-7.300 5-7.300 0 0 5-7.300 5-7.300 0 0 5-7.400 5-7.400 0 0 5-7.300 5-7.300 0 0 5-7.400 5-7.400 0 0 5-7.300 5-7.300 0Z" /></svg>
       {children}
     </button>

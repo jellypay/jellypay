@@ -4,7 +4,7 @@ import { WalletReadyState } from '@solana/wallet-adapter-base'
 import { Keypair, PublicKey } from '@solana/web3.js'
 import QRCode from 'qrcode'
 import Jelly from './Jelly'
-import { Demo, ForShops, RealShops } from './Home'
+import { ForShops, RealShops } from './Home'
 import Shop from './Shop'
 import Spend from './Spend'
 import { CopyButton, Dialog, Mark, PayWithJelly, saveCoin, savedCoin, short, TokenPicker, txUrl, useWhileVisible } from './ui'
@@ -114,12 +114,14 @@ function Done({ result, onAgain, again }: { result: Result; onAgain: () => void;
 
 interface Shared { prices: Prices; balances: Balances | null; openWallet: () => void; onSent: (r: Result, note?: string) => void }
 
-function Composer({ prices, balances, openWallet, onSent, onRequest, recents }: Shared & { onRequest: (r: PayRequest) => void; recents: string[] }) {
+/** `quick` is the shorter one on the front page: the same real payment, without requests or notes. */
+function Composer({ prices, balances, openWallet, onSent, onRequest, recents, quick }: Shared & { onRequest: (r: PayRequest) => void; recents: string[]; quick?: boolean }) {
   const { publicKey } = useWallet()
   const [mode, setMode] = useState<'send' | 'request'>('send')
   const [token, setToken] = useState<TokenId | 'any'>(savedCoin)
   const [unit, setUnit] = useState<Unit>('usd')
-  const [value, setValue] = useState('')
+  const [value, setValue] = useState(quick ? '5' : '')
+  const [choosing, setChoosing] = useState(!quick)
   const [to, setTo] = useState('')
   const [name, setName] = useState('')
   const [note, setNote] = useState('')
@@ -144,7 +146,7 @@ function Composer({ prices, balances, openWallet, onSent, onRequest, recents }: 
     if (m === 'send' && token === 'any') setToken('jelly')
   }
   const pickToken = (id: TokenId | 'any') => {
-    setToken(id); clearError()
+    setToken(id); clearError(); setChoosing(!quick)
     if (id !== 'any') saveCoin(id)
     if (id === 'any' && unit === 'token') { setUnit('usd'); setValue('') }
     else if (unit === 'token' && id !== 'any') setValue((v) => cleanInput(v, getToken(id).decimals))
@@ -193,13 +195,17 @@ function Composer({ prices, balances, openWallet, onSent, onRequest, recents }: 
         <button type="button" className="flip" onClick={flip} disabled={!t || !!busy}>{converted}</button>
       </Jelly>
       <div className="panel">
-        <div className="modes" role="group" aria-label="What do you want to do?">
+        {!quick && <div className="modes" role="group" aria-label="What do you want to do?">
           <button type="button" aria-pressed={mode === 'send'} disabled={!!busy} onClick={() => switchMode('send')}>Send</button>
           <button type="button" aria-pressed={mode === 'request'} disabled={!!busy} onClick={() => switchMode('request')}>Request</button>
-        </div>
+        </div>}
         <p id="amount-help" className="field-error" role="alert">{(tried || short_) && amountError}</p>
         <fieldset disabled={!!busy} className="bare">
-          <TokenPicker value={token} onChange={pickToken} balances={balances} prices={prices} allowAny={mode === 'request'} />
+          {choosing || !t ? <TokenPicker value={token} onChange={pickToken} balances={balances} prices={prices} allowAny={mode === 'request'} /> : (
+            <button type="button" className="coin-row" onClick={() => setChoosing(true)}>
+              <Mark id={t.id} /><span><b>{t.symbol}</b><small>{balances ? `${showUnits(balances[t.id], t.decimals)} available` : price ? showPrice(price) : t.name}</small></span><u>Change</u>
+            </button>
+          )}
           {mode === 'send' ? (
             <div className="field">
               <label htmlFor="to">To</label>
@@ -210,11 +216,11 @@ function Composer({ prices, balances, openWallet, onSent, onRequest, recents }: 
           ) : (
             <div className="field"><label htmlFor="name">Your name <small>optional</small></label><input id="name" value={name} maxLength={NAME_MAX} autoComplete="given-name" onChange={(e) => setName(e.target.value)} /></div>
           )}
-          <div className="field"><label htmlFor="note">What’s it for? <small>{mode === 'send' ? 'optional, public on Solana' : 'optional, public once paid'}</small></label><input id="note" value={note} maxLength={NOTE_MAX} autoComplete="off" onChange={(e) => setNote(e.target.value)} /></div>
+          {!quick && <div className="field"><label htmlFor="note">What’s it for? <small>{mode === 'send' ? 'optional, public on Solana' : 'optional, public once paid'}</small></label><input id="note" value={note} maxLength={NOTE_MAX} autoComplete="off" onChange={(e) => setNote(e.target.value)} /></div>}
         </fieldset>
         {error && <p className="alert" role="alert">{error}</p>}
-        <button className="button" disabled={!!busy}>{label}</button>
-        {mode === 'send' && <p className="hint">Payments can’t be reversed. Check the address first.</p>}
+        {quick ? <PayWithJelly disabled={!!busy}>{publicKey && label !== 'Pay' ? label : undefined}</PayWithJelly> : <button className="button" disabled={!!busy}>{label}</button>}
+        {mode === 'send' && <p className="hint">{quick && 'This is a real payment, straight to their wallet. '}Payments can’t be reversed. Check the address first.</p>}
       </div>
     </form>
   )
@@ -466,8 +472,8 @@ export default function App() {
             </div>
             {request === 'invalid' ? <div className="stage"><button type="button" className="button light" onClick={leave}>Go to JellyPay</button></div>
               : request ? <PayLink key={request.reference} request={request} {...shared} onLeave={leave} />
-              : view === 'send' ? <Composer {...shared} recents={recents} onRequest={track} />
-              : <Demo prices={prices} />}
+              : view === 'send' ? <Composer key="send" {...shared} recents={recents} onRequest={track} />
+              : <Composer key="home" quick {...shared} recents={recents} onRequest={track} />}
           </main>
         )}
       </div>
