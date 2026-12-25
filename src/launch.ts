@@ -34,4 +34,4 @@ export const MARKET_ON: boolean = false
 export const DOLLARS_ON: boolean = false
 
 /** Splitting a bill. The page is always at #split. This puts it in the menu and on the front page. */
-export const SPLIT_ON: boolean = false
+export const SPLIT_ON: boolean = true

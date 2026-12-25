@@ -42,7 +42,7 @@ Then run `npm test` and `npm run test:live`, commit and redeploy.
 
 ## Splitting a bill
 
-`#split` turns a line like "dinner 84 with sam jo kim" into one link for everyone. Friends pick their name and pay their share straight to the person who paid. Names stay in the link, after the `#`, so they reach neither a server nor Solana. Each payment carries the bill's key and a key for that share, which is how the page knows who has paid. It is switched off with `SPLIT_ON` in `src/launch.ts`.
+`#split` turns a line like "dinner 84 with sam jo kim" into one link for everyone. Friends pick their name and pay their share straight to the person who paid. Names stay in the link, after the `#`, so they reach neither a server nor Solana. Each payment carries the bill's key and a key for that share, which is how the page knows who has paid. `SPLIT_ON` in `src/launch.ts` puts it in the menu and on the front page.
 
 ## Store orders and cash
 
