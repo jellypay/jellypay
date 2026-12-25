@@ -1,7 +1,7 @@
 import { ASSOCIATED_TOKEN_PROGRAM_ID, createAssociatedTokenAccountIdempotentInstruction, createTransferCheckedInstruction, getAssociatedTokenAddressSync, TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID } from '@solana/spl-token'
 import { AddressLookupTableAccount, ComputeBudgetProgram, Connection, PublicKey, SystemProgram, TransactionInstruction, TransactionMessage, VersionedTransaction } from '@solana/web3.js'
 import { unitsToNumber } from './amount'
-import { PayError } from './pay'
+import { PayError, tagPayment } from './pay'
 import { getToken, type Token } from './tokens'
 
 /**
@@ -84,8 +84,8 @@ export async function buildCardPayment(connection: Connection, p: { from: Public
   const to = new PublicKey(p.to), { token } = p.quote, goal = p.goal ?? DOLLARS, native = goal.token.program === 'native'
   if (!PublicKey.isOnCurve(to.toBytes()) || to.equals(p.from)) throw new PayError('That address can’t be paid safely, so nothing was sent.')
   const mine = getAssociatedTokenAddressSync(USDC, p.from), theirs = getAssociatedTokenAddressSync(USDC, to)
-  const pay = native ? [SystemProgram.transfer({ fromPubkey: p.from, toPubkey: to, lamports: p.units })]
-    : [createAssociatedTokenAccountIdempotentInstruction(p.from, theirs, to, USDC), createTransferCheckedInstruction(mine, USDC, theirs, p.from, p.units, 6)]
+  const pay = native ? [tagPayment(SystemProgram.transfer({ fromPubkey: p.from, toPubkey: to, lamports: p.units }))]
+    : [createAssociatedTokenAccountIdempotentInstruction(p.from, theirs, to, USDC), tagPayment(createTransferCheckedInstruction(mine, USDC, theirs, p.from, p.units, 6))]
   let quote = p.quote
 
   // Some routes touch too many accounts to fit in one transaction with the payment. Ask for a smaller one.

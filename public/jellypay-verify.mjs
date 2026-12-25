@@ -12,6 +12,8 @@ const COINS = {
   EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v: ['usdc', 6],
 }
 const SOL = 'So11111111111111111111111111111111111111112'
+/** On every JellyPay payment, so it can't stand in for one order. */
+const TAG = 'HoDGY9YfSMNGVSSf6VTch9tnQpczc9bYFC6WqnDmf7kc'
 
 export async function verifyPayment({ signature, reference, to, usd, tolerance = 0.05, rpc = 'https://solana-rpc.publicnode.com' }) {
   const no = (reason) => ({ ok: false, reason })
@@ -25,7 +27,7 @@ export async function verifyPayment({ signature, reference, to, usd, tolerance =
   if (!tx?.meta) return no('not finalized yet, try again in a few seconds')
   if (tx.meta.err) return no('payment failed on chain')
   const keys = tx.transaction.message.accountKeys.map((k) => k.pubkey)
-  if (!keys.includes(reference)) return no('payment is for a different order')
+  if (reference === TAG || !keys.includes(reference)) return no('payment is for a different order')
 
   let mint, got = 0
   for (const [m, [, decimals]] of Object.entries(COINS)) {

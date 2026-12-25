@@ -1,6 +1,7 @@
 import { AddressLookupTableAccount, Keypair, PublicKey, SystemProgram, TransactionInstruction, TransactionMessage, VersionedTransaction } from '@solana/web3.js'
 import { TOKEN_PROGRAM_ID } from '@solana/spl-token'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { PAY_TAG } from '../launch'
 import { usdToUnits } from './amount'
 import { buildCardPayment, getQuote } from './cardpay'
 import { CHARITIES, GIFT_MAX, GIFT_MIN_LAMPORTS, OUR_GIFTS } from './charities'
@@ -53,7 +54,7 @@ describe('giving', () => {
     swaps()
     const quote = await getQuote(jelly, units, 0.02, 40, goal), { tx } = await buildCardPayment(chain(units), { from: me, to, units, quote, price: 0.02, goal }), ran = steps(tx), last = ran.at(-1)!
     expect(ran.slice(2).map((i) => i.programId.toBase58())).toEqual([JUP, TOKEN_PROGRAM_ID.toBase58(), SystemProgram.programId.toBase58()])
-    expect(last.keys.map((k) => k.pubkey.toBase58())).toEqual([me.toBase58(), to])
+    expect(last.keys.map((k) => [k.pubkey.toBase58(), k.isSigner])).toEqual([[me.toBase58(), true], [to, false], [PAY_TAG, false]])
     expect(last.data.readBigUInt64LE(4)).toBe(units)
   })
   it('sends SOL as it is, with no swap', async () => {
@@ -61,6 +62,16 @@ describe('giving', () => {
     expect(quote).toEqual({ token: sol, spend: units })
     expect(steps((await buildCardPayment(chain(units), { from: me, to, units, quote, price: 60, goal })).tx)).toHaveLength(3)
     expect(urls).toEqual([])
+  })
+  it('tags a gift card payment too, on the transfer', async () => {
+    const usdc = getToken('usdc'), shop = Keypair.generate().publicKey, money = Buffer.alloc(165)
+    money.writeBigUInt64LE(5_000_000n, 64)
+    const paid = { ...(chain(0n) as object), simulateTransaction: async () => ({ value: { err: null, logs: [], unitsConsumed: 1000, accounts: [{ lamports: 1, data: [money.toString('base64'), 'base64'] }] } }) } as never
+    const { tx } = await buildCardPayment(paid, { from: me, to: shop.toBase58(), units: 5_000_000n, quote: { token: usdc, spend: 5_000_000n } })
+    const last = steps(tx).at(-1)!
+    expect(last.data[0]).toBe(12)
+    expect(last.keys.at(-1)).toMatchObject({ isSigner: false, isWritable: false })
+    expect(last.keys.at(-1)!.pubkey.toBase58()).toBe(PAY_TAG)
   })
   it('stops when the swap would leave the SOL wrapped, or the charity short', async () => {
     swaps(false)

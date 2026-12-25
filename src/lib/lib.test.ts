@@ -1,6 +1,7 @@
-import { Keypair, PublicKey } from '@solana/web3.js'
+import { Keypair, PublicKey, SystemProgram } from '@solana/web3.js'
 import { TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID } from '@solana/spl-token'
 import { describe, expect, it, vi } from 'vitest'
+import { PAY_TAG } from '../launch'
 import { cleanInput, formatUnits, parseUnits, usdToUnits } from './amount'
 import { buildInstructions, explainFailure, judge, receivedIn } from './pay'
 import { parseRequest, requestLink, type PayRequest } from './request'
@@ -109,8 +110,8 @@ describe('server check', async () => {
   // @ts-expect-error plain JS file shipped to shops
   const { verifyPayment } = await import('../../public/jellypay-verify.mjs')
   const jelly = getToken('jelly').mint
-  const run = async (over: object, meta: object = {}, usd = 9) => {
-    const tx = { meta: { err: null, preBalances: [9, 0, 0], postBalances: [8, 0, 0], preTokenBalances: [], postTokenBalances: [{ mint: jelly, owner: 'shop', uiTokenAmount: { amount: '100000000' } }], ...meta }, transaction: { message: { accountKeys: ['payer', 'shop', 'ref'].map((pubkey) => ({ pubkey })) } } }
+  const run = async (over: object, meta: object = {}, usd = 9, extra = 'ref') => {
+    const tx = { meta: { err: null, preBalances: [9, 0, 0], postBalances: [8, 0, 0], preTokenBalances: [], postTokenBalances: [{ mint: jelly, owner: 'shop', uiTokenAmount: { amount: '100000000' } }], ...meta }, transaction: { message: { accountKeys: ['payer', 'shop', extra].map((pubkey) => ({ pubkey })) } } }
     vi.stubGlobal('fetch', async (u: string) => ({ json: async () => (String(u).includes('jup') ? { [jelly]: { usdPrice: 0.09 } } : { result: tx }) }))
     return verifyPayment({ signature: 's', reference: 'ref', to: 'shop', usd, ...over }).finally(() => vi.unstubAllGlobals())
   }
@@ -118,6 +119,7 @@ describe('server check', async () => {
   it('rejects the wrong order, wallet, amount, coin or a failure', async () => {
     expect((await run({ reference: 'other' })).ok).toBe(false)
     expect((await run({ to: 'thief' })).ok).toBe(false)
+    expect((await run({ reference: PAY_TAG }, {}, 9, PAY_TAG)).reason).toBe('payment is for a different order')
     expect((await run({}, {}, 20)).reason).toBe('underpaid')
     expect((await run({}, { err: {} })).ok).toBe(false)
     expect((await run({}, { postTokenBalances: [{ mint: 'fake', owner: 'shop', uiTokenAmount: { amount: '999999999999' } }] })).ok).toBe(false)
@@ -132,6 +134,22 @@ describe('transactions', () => {
     expect(t.programId.toBase58()).toBe(program)
     expect(t.keys.at(-1)).toMatchObject({ pubkey: ref, isSigner: false, isWritable: false })
     expect(ix.flatMap((i) => i.keys).filter((k) => k.isSigner).every((k) => k.pubkey.equals(a))).toBe(true)
+  })
+  it.each(TOKENS)('$symbol carries the public tag once, on the transfer, with no power over it', (token) => {
+    for (const reference of [ref, undefined]) {
+      const ix = buildInstructions({ from: a, to: b, token, units: 5n, reference })
+      const tags = ix.flatMap((i, n) => i.keys.filter((k) => k.pubkey.toBase58() === PAY_TAG).map((k) => [n, k.isSigner, k.isWritable]))
+      expect(tags).toEqual([[ix.length - 1, false, false]])
+    }
+  })
+  it('uses a tag nobody can have a key for', () => {
+    expect(PublicKey.findProgramAddressSync([Buffer.from('jellypay')], SystemProgram.programId)[0].toBase58()).toBe(PAY_TAG)
+    expect(PublicKey.isOnCurve(new PublicKey(PAY_TAG).toBytes())).toBe(false)
+  })
+  it('refuses the tag as an order number', () => {
+    const link = (reference: string) => new URL(requestLink({ to: b.toBase58(), token: 'any', unit: 'usd', amount: '5', reference }, 'https://x.test/')).hash
+    expect(parseRequest(link(ref.toBase58()))).toMatchObject({ amount: '5' })
+    expect(parseRequest(link(PAY_TAG))).toBe('invalid')
   })
   const tx = (meta: object) => ({ meta: { err: null, preBalances: [5, 0], postBalances: [2, 3], preTokenBalances: [], postTokenBalances: [], ...meta }, transaction: { message: { accountKeys: [{ pubkey: a.toBase58() }, { pubkey: b.toBase58() }] } } }) as never
   const bal = (mint: string, owner: PublicKey, amount: string) => [{ mint, owner: owner.toBase58(), uiTokenAmount: { amount } }]

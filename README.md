@@ -6,6 +6,7 @@ Pay with jelly at checkout. This is all the code behind https://jellypay.fun.
 
 - **Your money goes straight to the person you pay.** The payment is built in `buildInstructions` in `src/lib/pay.ts`: one transfer from your wallet to theirs. No JellyPay wallet and no JellyPay fee appear anywhere in this code.
 - **We never see your keys.** Your own wallet shows every payment and asks you to approve it. JellyPay never asks for a seed phrase, so anyone who does is not us.
+- **Every payment can be looked up.** Payments and gifts made on jellypay.fun since about 16:00 UTC on 25 December 2026 carry a public tag, `HoDGY9YfSMNGVSSf6VTch9tnQpczc9bYFC6WqnDmf7kc`. [Look it up on Solana](https://explorer.solana.com/address/HoDGY9YfSMNGVSSf6VTch9tnQpczc9bYFC6WqnDmf7kc) to list them. Nobody has a key for it, so never send money to it. Anyone can copy the tag onto their own transaction, so open a payment before you count it.
 - **The live site is built from this code.** With Node 24, run `npm ci --legacy-peer-deps` and `npm run build`. The files in `dist/assets` should have the same names and contents as the ones jellypay.fun loads. The names change whenever the code does.
 - **There is one JellyPay coin:** `FTd7eGndbcfKzSdqMZNjmv7waeoLQHr7evQm7LXMpump`
 

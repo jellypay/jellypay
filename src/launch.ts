@@ -16,5 +16,11 @@ export const COIN_NAME: string = 'JellyPay'
 export const COIN_DECIMALS: number = 6
 export const COIN_PROGRAM: 'spl' | 'token-2022' = 'token-2022'
 
+/**
+ * Added to every payment made through JellyPay, so anyone can list them all on Solana. It holds no money and
+ * nobody has a key for it: it is worked out from the word "jellypay", and lib.test.ts checks that.
+ */
+export const PAY_TAG: string = 'HoDGY9YfSMNGVSSf6VTch9tnQpczc9bYFC6WqnDmf7kc'
+
 /** Gift cards for real shops. The page is always at #spend. This puts it in the menu and on the front page. */
 export const CARDS_ON: boolean = false

@@ -1,4 +1,5 @@
 import { PublicKey } from '@solana/web3.js'
+import { PAY_TAG } from '../launch'
 import { parseUnits } from './amount'
 import { tokenById, type TokenId } from './tokens'
 
@@ -57,7 +58,8 @@ export function parseRequest(hash: string): PayRequest | 'invalid' | null {
   const tokenId = q.get('token')
   const amount = q.get('amount') ?? ''
   const token = tokenById(tokenId)
-  if (!isAddress(to) || !isAddress(reference)) return 'invalid'
+  // The tag is on every payment, so as an order number it would match other people's.
+  if (!isAddress(to) || !isAddress(reference) || reference === PAY_TAG) return 'invalid'
   if (unit !== 'usd' && unit !== 'token') return 'invalid'
   if (!token && !(tokenId === 'any' && unit === 'usd')) return 'invalid'
   const openAmount = isShop && amount === '' && unit === 'usd'

@@ -14,6 +14,7 @@ import {
   TransactionMessage,
   VersionedTransaction,
 } from '@solana/web3.js'
+import { PAY_TAG } from '../launch'
 import { parseUnits, unitsToNumber } from './amount'
 import { rpcFetch } from './rpc'
 import { fetchPrices, getToken, TOKENS, type Prices, type Token, type TokenId } from './tokens'
@@ -26,6 +27,12 @@ export const connectionConfig = {
 }
 
 export class PayError extends Error {}
+
+/** Marks a transfer as made through JellyPay. It only sits there to be read: it can't sign, receive or change anything. */
+export const tagPayment = (transfer: TransactionInstruction) => {
+  transfer.keys.push({ pubkey: new PublicKey(PAY_TAG), isSigner: false, isWritable: false })
+  return transfer
+}
 
 const programOf = (t: Token) => (t.program === 'token-2022' ? TOKEN_2022_PROGRAM_ID : TOKEN_PROGRAM_ID)
 const ataOf = (t: Token, owner: PublicKey) =>
@@ -72,6 +79,7 @@ export function buildInstructions({ from, to, token, units, note, reference }: P
     out.push(createAssociatedTokenAccountIdempotentInstruction(from, dest, to, mint, program))
     transfer = createTransferCheckedInstruction(ataOf(token, from), mint, dest, from, units, token.decimals, [], program)
   }
+  tagPayment(transfer)
   // Solana Pay convention: a throwaway key on the transfer makes the payment findable later.
   if (reference) transfer.keys.push({ pubkey: reference, isSigner: false, isWritable: false })
   out.push(transfer)
