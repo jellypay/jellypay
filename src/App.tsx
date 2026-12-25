@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useConnection, useWallet } from '@solana/wallet-adapter-react'
 import { WalletReadyState } from '@solana/wallet-adapter-base'
-import { Keypair, PublicKey } from '@solana/web3.js'
+import { Keypair } from '@solana/web3.js'
 import QRCode from 'qrcode'
 import Jelly from './Jelly'
 import { ForShops, RealShops } from './Home'
@@ -10,20 +10,22 @@ import Spend from './Spend'
 import Give, { CauseList } from './Give'
 import { CashPage, OrderPage } from './Dollars'
 import Market from './Market'
+import { SplitIntro, SplitPage, TabPage } from './Split'
 import { CopyButton, Dialog, Mark, PayWithJelly, saveCoin, savedCoin, short, TokenPicker, txUrl, useWhileVisible } from './ui'
 import { cleanInput, parseUnits, showPrice, showUnits, showUsd, unitsToNumber, usdToUnits } from './lib/amount'
-import { fetchBalances, findPayment, PayError, preparePayment, symbolOf, waitForPayment, type Balances, type Payment } from './lib/pay'
+import { fetchBalances, findPayment, symbolOf, type Balances, type Payment } from './lib/pay'
 import { checkGap } from './lib/rpc'
-import { CARDS_ON, CODE_URL, COIN, COIN_SYMBOL, DOLLARS_ON, MARKET_ON, PAYMENTS_URL, X_HANDLE } from './launch'
+import { CARDS_ON, CODE_URL, COIN, COIN_SYMBOL, DOLLARS_ON, MARKET_ON, PAYMENTS_URL, SPLIT_ON, X_HANDLE } from './launch'
 import { isAddress, NAME_MAX, NOTE_MAX, parseRequest, requestLink, type PayRequest } from './lib/request'
+import { parseTab, tabLink } from './lib/split'
 import { fetchPrices, getToken, TOKENS, type Prices, type TokenId } from './lib/tokens'
-import { useActivity, type Entry, type Settled } from './store'
+import { useActivity, useTabs, type Entry, type Settled } from './store'
+import { usePay, type Result } from './usePay'
 
 const isPhone = () => /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
 const requestAmount = (r: PayRequest) =>
   r.unit === 'usd' ? showUsd(Number(r.amount)) : `${Number(r.amount).toLocaleString('en-US', { maximumFractionDigits: 9 })} ${symbolOf(r.token as TokenId)}`
 
-type Result = { state: 'confirmed' | 'unknown'; signature: string; token: TokenId; units: bigint; to: string }
 type Unit = 'usd' | 'token'
 
 function WalletDialog({ onClose }: { onClose: () => void }) {
@@ -59,43 +61,6 @@ function WalletDialog({ onClose }: { onClose: () => void }) {
       )}
     </Dialog>
   )
-}
-
-function usePay(onSent: (r: Result, note?: string) => void) {
-  const { connection } = useConnection()
-  const { publicKey, sendTransaction } = useWallet()
-  const [busy, setBusy] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const lock = useRef(false)
-
-  const pay = async (p: { to: string; token: TokenId; units: bigint; note?: string; reference?: string }) => {
-    if (!publicKey || lock.current) return
-    lock.current = true
-    setError(null)
-    let signature = ''
-    try {
-      setBusy('Checking payment…')
-      const { tx, lastValidBlockHeight } = await preparePayment(connection, {
-        from: publicKey, to: new PublicKey(p.to), token: getToken(p.token), units: p.units, note: p.note,
-        reference: p.reference ? new PublicKey(p.reference) : undefined,
-      })
-      setBusy('Approve in your wallet…')
-      signature = await sendTransaction(tx, connection)
-      setBusy('Confirming…')
-      const state = await waitForPayment(connection, signature, lastValidBlockHeight)
-      if (state === 'failed') setError('Solana rejected this payment. The money is still in your wallet.')
-      else onSent({ state, signature, token: p.token, units: p.units, to: p.to }, p.note)
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : ''
-      if (e instanceof PayError) setError(msg)
-      else if (/reject|denied|cancel/i.test(msg)) setError('You declined the payment in your wallet. Nothing was sent.')
-      else setError('Couldn’t complete the payment. Check your wallet’s recent activity before trying again.')
-    } finally {
-      lock.current = false
-      setBusy(null)
-    }
-  }
-  return { pay, busy, error, clearError: () => setError(null) }
 }
 
 function Done({ result, onAgain, again }: { result: Result; onAgain: () => void; again: string }) {
@@ -390,6 +355,7 @@ export default function App() {
   const { connection } = useConnection()
   const { publicKey, disconnect } = useWallet()
   const { entries, change } = useActivity()
+  const { tabs, change: changeTabs } = useTabs()
   const [prices, setPrices] = useState<Prices>({})
   const [balances, setBalances] = useState<Balances | null>(null)
   const [walletOpen, setWalletOpen] = useState(false)
@@ -398,6 +364,7 @@ export default function App() {
   const [tick, setTick] = useState(0)
   const owner = publicKey?.toBase58()
   const request = useMemo(() => parseRequest(hash), [hash])
+  const tab = useMemo(() => parseTab(hash), [hash])
   const mine = useMemo(() => entries.filter((e) => e.owner === owner), [entries, owner])
 
   useEffect(() => { const f = () => setHash(location.hash); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
@@ -452,7 +419,7 @@ export default function App() {
   const sharing = entries.find((e) => e.kind === 'request' && e.request.reference === shareRef)
 
   const stall = /^#market(?:\/(\w{1,20}))?$/.exec(hash)
-  const view = request ? 'pay' : stall ? 'market' : hash === '#send' ? 'send' : hash === '#shop' ? 'shop' : hash === '#order' ? 'order' : hash === '#cash' ? 'cash' : hash === '#spend' ? 'spend' : hash === '#give' ? 'give' : 'home'
+  const view = request || tab === 'invalid' ? 'pay' : tab ? 'tab' : hash === '#split' ? 'split' : stall ? 'market' : hash === '#send' ? 'send' : hash === '#shop' ? 'shop' : hash === '#order' ? 'order' : hash === '#cash' ? 'cash' : hash === '#spend' ? 'spend' : hash === '#give' ? 'give' : 'home'
   const go = (to: string) => { history.pushState(null, '', to || location.pathname); setHash(to); scrollTo({ top: 0 }) }
   const track = (r: PayRequest) => { change((all) => [{ kind: 'request', at: Date.now(), owner: r.to, request: r }, ...all]); setShareRef(r.reference) }
 
@@ -461,24 +428,27 @@ export default function App() {
       <div className="field-bg">
         <nav aria-label="Main">
           <a className="logo" href="./" onClick={(e) => { e.preventDefault(); go('') }}><img src="/icon.svg" alt="" width="36" height="36" />JellyPay</a>
-          {view !== 'pay' && <div className="links">{DOLLARS_ON && <><a href="#order" aria-current={view === 'order' ? 'page' : undefined}>Pay</a><a href="#cash" aria-current={view === 'cash' ? 'page' : undefined}>Cash</a></>}{CARDS_ON && <a href="#spend" aria-current={view === 'spend' ? 'page' : undefined}>Spend</a>}<a href="#shop" className={CARDS_ON || DOLLARS_ON ? 'wide' : undefined} aria-current={view === 'shop' ? 'page' : undefined}>Shop</a><a href="#send" aria-current={view === 'send' ? 'page' : undefined}>Send</a><a href="#give" className={DOLLARS_ON ? 'wide' : undefined} aria-current={view === 'give' ? 'page' : undefined}>Give</a>{MARKET_ON && <a href="#market" aria-current={view === 'market' ? 'page' : undefined}>Market</a>}{COIN && view === 'home' && <a href="#coin">Coin</a>}</div>}
+          {view !== 'pay' && view !== 'tab' && <div className="links">{SPLIT_ON && <a href="#split" aria-current={view === 'split' ? 'page' : undefined}>Split</a>}{DOLLARS_ON && <><a href="#order" aria-current={view === 'order' ? 'page' : undefined}>Pay</a><a href="#cash" aria-current={view === 'cash' ? 'page' : undefined}>Cash</a></>}{CARDS_ON && <a href="#spend" aria-current={view === 'spend' ? 'page' : undefined}>Spend</a>}<a href="#shop" className={CARDS_ON || DOLLARS_ON || SPLIT_ON ? 'wide' : undefined} aria-current={view === 'shop' ? 'page' : undefined}>Shop</a><a href="#send" aria-current={view === 'send' ? 'page' : undefined}>Send</a><a href="#give" className={DOLLARS_ON ? 'wide' : undefined} aria-current={view === 'give' ? 'page' : undefined}>Give</a>{MARKET_ON && <a href="#market" aria-current={view === 'market' ? 'page' : undefined}>Market</a>}{COIN && view === 'home' && <a href="#coin">Coin</a>}</div>}
           {owner ? <button type="button" className="nav-cta" onClick={() => disconnect()} title="Disconnect wallet"><span className="wide">{owner.slice(0, 4)}</span>…{owner.slice(-4)}<span className="sr"> disconnect</span></button>
             : <button type="button" className="nav-cta" onClick={openWallet}>Connect<span className="wide"> wallet</span></button>}
         </nav>
         {view === 'shop' ? <Shop openWallet={openWallet} onCharge={track} /> : view === 'spend' ? <Spend prices={prices} balances={balances} openWallet={openWallet} onPaid={() => setTick((n) => n + 1)} />
           : view === 'order' ? <OrderPage prices={prices} balances={balances} openWallet={openWallet} onPaid={() => setTick((n) => n + 1)} />
           : view === 'cash' ? <CashPage prices={prices} balances={balances} openWallet={openWallet} onPaid={() => setTick((n) => n + 1)} />
+          : view === 'split' ? <SplitPage tabs={tabs} openWallet={openWallet} onMade={(t) => { changeTabs((all) => [{ tab: t, at: Date.now(), paid: {} }, ...all]); go(tabLink(t, '')) }} />
+          : tab && tab !== 'invalid' ? <TabPage key={tab.reference} tab={tab} saved={tabs.find((x) => x.tab.reference === tab.reference)} prices={prices} balances={balances} openWallet={openWallet} go={go} onSent={onSent}
+              onPaid={(paid) => changeTabs((all) => all.map((x) => (x.tab.reference === tab.reference ? { ...x, paid } : x)))} />
           : view === 'market' ? <Market page={stall?.[1]} prices={prices} balances={balances} openWallet={openWallet} go={go} onPaid={(p) => onSent({ state: p.state, signature: p.signature, token: p.coin, units: p.units, to: p.listing.seller }, `Bought ${p.listing.title}`)} />
           : view === 'give' ? <Give prices={prices} balances={balances} openWallet={openWallet} onGiven={(g) => onSent({ state: g.state, signature: g.signature, token: 'sol', units: g.units, to: g.charity.sol }, `Gift to ${g.charity.name}`)} /> : (
           <main className={view === 'home' ? 'hero' : 'hero compact'}>
             <div className="pitch">
-              {request === 'invalid' ? <><h1>This payment link is broken.</h1><p>Part of it is missing or was changed. Ask for a new one before you pay anything.</p></>
+              {request === 'invalid' || tab === 'invalid' ? <><h1>This payment link is broken.</h1><p>Part of it is missing or was changed. Ask for a new one before you pay anything.</p></>
                 : request ? <><h1>{request.shop ? `Pay ${request.name ?? 'the shop'}` : `${request.name ?? 'Someone'} is asking for ${requestAmount(request)}`}</h1><p>It goes straight from your wallet to theirs. JellyPay never holds it.</p></>
                 : view === 'send' ? <><h1>Send some jelly</h1><p>Pay a friend, or share a link to get paid back.</p></>
                 : <><h1>Pay with Jelly.</h1>{DOLLARS_ON ? <><p>Pay for online orders and send friends cash, using the jelly already in your wallet.</p><div className="row"><button type="button" className="button light" onClick={() => go('#order')}>Pay for an order</button><button type="button" className="button outline" onClick={() => go('#cash')}>Send cash</button></div></> : CARDS_ON ? <><p>Spend the jelly in your wallet at Taco Bell, Uber Eats and Starbucks, or take it at your own shop.</p><div className="row"><button type="button" className="button light" onClick={() => go('#spend')}>Spend jelly</button><button type="button" className="button outline" onClick={() => go('#shop')}>Take payments</button></div></>
                   : <><p>One button to check out online, at the counter or with a tap, using the jelly already in your wallet.</p><div className="row"><button type="button" className="button light" onClick={() => go('#shop')}>Take payments</button><button type="button" className="button outline" onClick={() => go('#send')}>Send jelly</button></div></>}</>}
             </div>
-            {request === 'invalid' ? <div className="stage"><button type="button" className="button light" onClick={leave}>Go to JellyPay</button></div>
+            {request === 'invalid' || tab === 'invalid' ? <div className="stage"><button type="button" className="button light" onClick={leave}>Go to JellyPay</button></div>
               : request ? <PayLink key={request.reference} request={request} {...shared} onLeave={leave} />
               : view === 'send' ? <Composer key="send" {...shared} recents={recents} onRequest={track} />
               : <Composer key="home" quick {...shared} recents={recents} onRequest={track} />}
@@ -495,6 +465,8 @@ export default function App() {
           <div className="address"><code>{COIN}</code><div className="row"><CopyButton text={COIN} label="Copy address" className="button" /><a className="button ghost" href={`https://solscan.io/token/${COIN}`} target="_blank" rel="noreferrer">See it on Solscan</a></div></div>
         </section>
       )}
+
+      {SPLIT_ON && <SplitIntro onOpen={() => go('#split')} />}
 
       {CARDS_ON && <RealShops onOpen={() => go('#spend')} />}
 

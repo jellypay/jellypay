@@ -3,6 +3,7 @@ import type { CardState } from './lib/cards'
 import type { Kind } from './lib/dollars'
 import type { PayRequest } from './lib/request'
 import type { Verdict } from './lib/pay'
+import type { Tab } from './lib/split'
 import type { TokenId } from './lib/tokens'
 
 /** Payments saved before amounts were checked have no verdict. */
@@ -83,4 +84,27 @@ export function useDollars() {
     return next
   }), [])
   return { orders, change }
+}
+
+/** A bill this browser made, and who has paid, by their place in the list. */
+export interface SavedTab { tab: Tab; at: number; paid: Record<number, Settled> }
+
+const TABS_KEY = 'jellypay.tabs.v1'
+const loadTabs = (): SavedTab[] => {
+  try {
+    const v = JSON.parse(localStorage.getItem(TABS_KEY) ?? '[]')
+    return Array.isArray(v) ? v : []
+  } catch {
+    return []
+  }
+}
+
+export function useTabs() {
+  const [tabs, set] = useState(loadTabs)
+  const change = useCallback((f: (t: SavedTab[]) => SavedTab[]) => set((old) => {
+    const next = f(old).slice(0, 50)
+    try { localStorage.setItem(TABS_KEY, JSON.stringify(next)) } catch { /* Private mode: keep it for this visit. */ }
+    return next
+  }), [])
+  return { tabs, change }
 }

@@ -24,9 +24,9 @@ function shape(s: number, k: number, w: number, t: number) {
 }
 const rest = shape(0, 0, 0, 0)
 
-/** Any change to `nudge` pokes the jelly; springs do the rest and then stop. */
-export default function Jelly({ nudge, children }: { nudge: string | number; children: ReactNode }) {
-  const body = useRef<SVGPathElement>(null), ribs = useRef<SVGPathElement>(null), gloss = useRef<SVGPathElement>(null)
+/** Any change to `nudge` pokes the jelly; springs do the rest and then stop. With a `level` from 0 to 1 it is only filled that far up. */
+export default function Jelly({ nudge, level, children }: { nudge: string | number; level?: number; children: ReactNode }) {
+  const body = useRef<SVGPathElement>(null), shell = useRef<SVGPathElement>(null), ribs = useRef<SVGPathElement>(null), gloss = useRef<SVGPathElement>(null)
   const inner = useRef<HTMLDivElement>(null)
   const sim = useRef({ s: 0, vs: 0, k: 0, vk: 0, w: 0, raf: 0, last: 0, side: 1 })
 
@@ -48,7 +48,7 @@ export default function Jelly({ nudge, children }: { nudge: string | number; chi
       m.w *= Math.exp(-1.8 * dt)
       const still = Math.abs(m.s) + Math.abs(m.k) + Math.abs(m.vs) * 0.05 + Math.abs(m.vk) * 0.05 + m.w * 0.1 < 0.004
       const p = still ? rest : shape(m.s, m.k, m.w, now / 1000)
-      body.current?.setAttribute('d', p.body); ribs.current?.setAttribute('d', p.ribs); gloss.current?.setAttribute('d', p.gloss)
+      body.current?.setAttribute('d', p.body); shell.current?.setAttribute('d', p.body); ribs.current?.setAttribute('d', p.ribs); gloss.current?.setAttribute('d', p.gloss)
       if (inner.current) inner.current.style.transform = still ? '' : `translateY(${-m.s * 60}px) skewX(${-m.k * 26}deg) scale(${1 - m.s * 0.5}, ${1 + m.s})`
       m.raf = still ? 0 : requestAnimationFrame(tick)
     }
@@ -70,8 +70,10 @@ export default function Jelly({ nudge, children }: { nudge: string | number; chi
       <svg viewBox="0 0 480 300" aria-hidden="true">
         <defs>
           <linearGradient id="gel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#ff86b0" /><stop offset=".55" stopColor="#ff4f8b" /><stop offset="1" stopColor="#e02a78" /></linearGradient>
+          {level !== undefined && <clipPath id="level"><path className="level" transform={`translate(0 ${300 - level * 296})`} style={{ transform: `translateY(${300 - level * 296}px)` }} d="M-60 6q45-16 90 0t90 0 90 0 90 0 90 0 90 0 90 0V420H-60Z" /></clipPath>}
         </defs>
-        <path ref={body} d={rest.body} fill="url(#gel)" />
+        {level !== undefined && <path ref={shell} d={rest.body} fill="#ffc6da" />}
+        <path ref={body} d={rest.body} fill="url(#gel)" clipPath={level === undefined ? undefined : 'url(#level)'} />
         <path ref={ribs} d={rest.ribs} fill="none" stroke="#fff" strokeOpacity=".16" strokeWidth="9" strokeLinecap="round" />
         <path ref={gloss} d={rest.gloss} fill="none" stroke="#fff" strokeOpacity=".85" strokeWidth="13" strokeLinecap="round" />
       </svg>

@@ -32,3 +32,6 @@ export const MARKET_ON: boolean = false
 
 /** Paying store orders and sending cash. The pages are always at #order and #cash. This puts them in the menu and on the front page. */
 export const DOLLARS_ON: boolean = false
+
+/** Splitting a bill. The page is always at #split. This puts it in the menu and on the front page. */
+export const SPLIT_ON: boolean = false

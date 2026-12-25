@@ -40,6 +40,10 @@ Then run `npm test` and `npm run test:live`, commit and redeploy.
 - `public/bitrefill-client.json` names JellyPay to Bitrefill. Orders stop working if it moves.
 - Bitrefill allows 30 requests a minute. Past that, buyers are told the store is busy. Ask Bitrefill for more before a big launch.
 
+## Splitting a bill
+
+`#split` turns a line like "dinner 84 with sam jo kim" into one link for everyone. Friends pick their name and pay their share straight to the person who paid. Names stay in the link, after the `#`, so they reach neither a server nor Solana. Each payment carries the bill's key and a key for that share, which is how the page knows who has paid. It is switched off with `SPLIT_ON` in `src/launch.ts`.
+
 ## Store orders and cash
 
 `#order` pays a store order and `#cash` sends someone dollars, both with any coin JellyPay takes. [Laso Finance](https://docs.laso.finance) makes the card or sends the cash, and JellyPay adds no fee.
