@@ -39,6 +39,13 @@ Then run `npm test` and `npm run test:live`, commit and redeploy.
 - `public/bitrefill-client.json` names JellyPay to Bitrefill. Orders stop working if it moves.
 - Bitrefill allows 30 requests a minute. Past that, buyers are told the store is busy. Ask Bitrefill for more before a big launch.
 
+## Charities
+
+`#give` pays a charity with any coin JellyPay takes. One transaction swaps the coin to SOL and sends the exact amount to the charity. JellyPay takes nothing and never holds the money.
+
+- The list is in `src/lib/charities.ts`. Each address comes from the charity's own website, linked next to it, and each charity is on an official register. They have not partnered with JellyPay or approved it.
+- The team will give 50% of its JELLYPAY creator fees to these charities. After a gift is confirmed, add it to `OUR_GIFTS` so its receipt shows on the page.
+
 ## Solana connection
 
 Set `SOLANA_RPC_URL` in Vercel to your provider's address, then redeploy. It stays on the server. Add a spare after a comma if you have one. Without it, or if it is full or down, the app uses a public connection instead.

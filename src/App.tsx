@@ -7,6 +7,7 @@ import Jelly from './Jelly'
 import { ForShops, RealShops } from './Home'
 import Shop from './Shop'
 import Spend from './Spend'
+import Give, { CauseList } from './Give'
 import { CopyButton, Dialog, Mark, PayWithJelly, saveCoin, savedCoin, short, TokenPicker, txUrl, useWhileVisible } from './ui'
 import { cleanInput, parseUnits, showPrice, showUnits, showUsd, unitsToNumber, usdToUnits } from './lib/amount'
 import { fetchBalances, findPayment, PayError, preparePayment, symbolOf, waitForPayment, type Balances, type Payment } from './lib/pay'
@@ -448,7 +449,7 @@ export default function App() {
   const recents = [...new Set(mine.flatMap((e) => (e.kind === 'sent' ? [e.to] : [])))].slice(0, 3)
   const sharing = entries.find((e) => e.kind === 'request' && e.request.reference === shareRef)
 
-  const view = request ? 'pay' : hash === '#send' ? 'send' : hash === '#shop' ? 'shop' : hash === '#spend' ? 'spend' : 'home'
+  const view = request ? 'pay' : hash === '#send' ? 'send' : hash === '#shop' ? 'shop' : hash === '#spend' ? 'spend' : hash === '#give' ? 'give' : 'home'
   const go = (to: string) => { history.pushState(null, '', to || location.pathname); setHash(to); scrollTo({ top: 0 }) }
   const track = (r: PayRequest) => { change((all) => [{ kind: 'request', at: Date.now(), owner: r.to, request: r }, ...all]); setShareRef(r.reference) }
 
@@ -457,11 +458,12 @@ export default function App() {
       <div className="field-bg">
         <nav aria-label="Main">
           <a className="logo" href="./" onClick={(e) => { e.preventDefault(); go('') }}><img src="/icon.svg" alt="" width="36" height="36" />JellyPay</a>
-          {view !== 'pay' && <div className="links">{CARDS_ON && <a href="#spend" aria-current={view === 'spend' ? 'page' : undefined}>Spend</a>}<a href="#shop" className={CARDS_ON ? 'wide' : undefined} aria-current={view === 'shop' ? 'page' : undefined}>Shop</a><a href="#send" aria-current={view === 'send' ? 'page' : undefined}>Send</a>{COIN && view === 'home' && <a href="#coin">Coin</a>}</div>}
+          {view !== 'pay' && <div className="links">{CARDS_ON && <a href="#spend" aria-current={view === 'spend' ? 'page' : undefined}>Spend</a>}<a href="#shop" className={CARDS_ON ? 'wide' : undefined} aria-current={view === 'shop' ? 'page' : undefined}>Shop</a><a href="#send" aria-current={view === 'send' ? 'page' : undefined}>Send</a><a href="#give" aria-current={view === 'give' ? 'page' : undefined}>Give</a>{COIN && view === 'home' && <a href="#coin">Coin</a>}</div>}
           {owner ? <button type="button" className="nav-cta" onClick={() => disconnect()} title="Disconnect wallet"><span className="wide">{owner.slice(0, 4)}</span>…{owner.slice(-4)}<span className="sr"> disconnect</span></button>
             : <button type="button" className="nav-cta" onClick={openWallet}>Connect<span className="wide"> wallet</span></button>}
         </nav>
-        {view === 'shop' ? <Shop openWallet={openWallet} onCharge={track} /> : view === 'spend' ? <Spend prices={prices} balances={balances} openWallet={openWallet} onPaid={() => setTick((n) => n + 1)} /> : (
+        {view === 'shop' ? <Shop openWallet={openWallet} onCharge={track} /> : view === 'spend' ? <Spend prices={prices} balances={balances} openWallet={openWallet} onPaid={() => setTick((n) => n + 1)} />
+          : view === 'give' ? <Give prices={prices} balances={balances} openWallet={openWallet} onGiven={(g) => onSent({ state: g.state, signature: g.signature, token: 'sol', units: g.units, to: g.charity.sol }, `Gift to ${g.charity.name}`)} /> : (
           <main className={view === 'home' ? 'hero' : 'hero compact'}>
             <div className="pitch">
               {request === 'invalid' ? <><h1>This payment link is broken.</h1><p>Part of it is missing or was changed. Ask for a new one before you pay anything.</p></>
@@ -489,6 +491,12 @@ export default function App() {
       )}
 
       {CARDS_ON && <RealShops onOpen={() => go('#spend')} />}
+
+      <section className="give-home" id="charities">
+        <div><h2>Your jelly can do some good</h2><p>Pay a charity with any coin JellyPay takes. The team will give 50% of its {COIN_SYMBOL} creator fees to them too.</p>
+          <button type="button" className="button" onClick={() => go('#give')}>Give some jelly</button></div>
+        <CauseList />
+      </section>
 
       <section className="how" id="how">
         <h2>Checkout in three taps</h2>
@@ -522,7 +530,7 @@ export default function App() {
       </>}
 
       <footer>
-        <p>JellyPay is an independent project. It is not run or approved by JellyJelly, Jelly Terminal, Venmo or Help Somebody{(CARDS_ON || view === 'spend') && ', or by Bitrefill or the shops whose cards it sells'}. Coin prices can fall fast, and payments can’t be undone.</p>
+        <p>JellyPay is an independent project. It is not run or approved by JellyJelly, Jelly Terminal, Venmo or Help Somebody{(CARDS_ON || view === 'spend') && ', or by Bitrefill or the shops whose cards it sells'}, or by the charities it lists. Coin prices can fall fast, and payments can’t be undone.</p>
         <p>{X_HANDLE && <a href={`https://x.com/${X_HANDLE}`} target="_blank" rel="noreferrer">JellyPay on X</a>} <a href={CODE_URL} target="_blank" rel="noreferrer">Our code</a> <a href="https://jellyterminal.fun" target="_blank" rel="noreferrer">Jelly Terminal</a> <a href="https://jup.ag" target="_blank" rel="noreferrer">Prices from Jupiter</a></p>
       </footer>
 

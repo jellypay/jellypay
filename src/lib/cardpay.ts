@@ -5,23 +5,26 @@ import { PayError } from './pay'
 import { getToken, type Token } from './tokens'
 
 /**
- * Pays a dollar price in any coin with one approval: swap to USDC, then send the
- * exact price, in a single transaction. If either half fails, neither happens.
+ * Pays in any coin with one approval: swap to what the receiver takes, then send them the
+ * exact amount, in a single transaction. If either half fails, neither happens.
  */
 const JUPITER = 'https://lite-api.jup.ag/swap/v1'
 /**
  * In percent. `room`: how far the price may move while paying. `spare`: how far over the card's price a quote
  * may land. `loss`: refuse a swap that returns this much less than the coin's listed price says it should.
- * A new coin moves faster and its listed price lags, so ours gets more of each. What isn't used comes back as USDC.
+ * A new coin moves faster and its listed price lags, so ours gets more of each. What isn't used comes back as the coin they take.
  */
 const limits = (t: Token) => (t.id === 'jellypay' ? { room: 5, spare: 3, loss: 10 } : { room: 1, spare: 1, loss: 5 })
 export const roomFor = (t: Token) => limits(t).room
 const USDC = new PublicKey(getToken('usdc').mint)
+/** What the receiver takes, and its price in dollars. Card shops take USDC. Charities take SOL. */
+export interface Goal { token: Token; price: number }
+const DOLLARS: Goal = { token: getToken('usdc'), price: 1 }
 /** The only programs a payment may touch, whatever the swap service sends back. */
 const ALLOWED = new Set([ComputeBudgetProgram.programId, ASSOCIATED_TOKEN_PROGRAM_ID, TOKEN_PROGRAM_ID, TOKEN_2022_PROGRAM_ID, SystemProgram.programId].map(String).concat('JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4'))
 
 interface JupiterQuote { inAmount: string; outAmount: string; otherAmountThreshold: string }
-/** What it takes in the buyer's coin. No route is needed when they already pay in USDC. */
+/** What it takes in the buyer's coin. No route is needed when they already hold what the receiver takes. */
 export interface Quote { token: Token; spend: bigint; route?: JupiterQuote }
 
 async function jupiter(path: string, init?: RequestInit) {
@@ -33,19 +36,20 @@ async function jupiter(path: string, init?: RequestInit) {
   return body
 }
 
-export async function getQuote(token: Token, units: bigint, price: number | undefined, maxAccounts = 40): Promise<Quote> {
-  if (token.id === 'usdc') return { token, spend: units }
+export async function getQuote(token: Token, units: bigint, price: number | undefined, maxAccounts = 40, goal = DOLLARS): Promise<Quote> {
+  if (token.id === goal.token.id) return { token, spend: units }
   if (!price) throw new PayError(`Live prices aren’t loading for ${token.symbol}. Try again in a moment.`)
   const { room, spare, loss } = limits(token), aim = BigInt(1000 + spare * 3)
-  const fair = (Number(units) / 1e6 / price) * 10 ** token.decimals
+  const each = goal.price / 10 ** goal.token.decimals
+  const fair = ((Number(units) * each) / price) * 10 ** token.decimals
   let spend = BigInt(Math.ceil(fair * (1 + room / 100)))
   // Not every coin can be quoted backwards from a price, so close in on the smallest amount that is sure to cover it.
   for (let i = 0; i < 5; i++) {
-    const route: JupiterQuote = await jupiter(`/quote?inputMint=${token.mint}&outputMint=${USDC}&amount=${spend}&slippageBps=${room * 100}&maxAccounts=${maxAccounts}`)
+    const route: JupiterQuote = await jupiter(`/quote?inputMint=${token.mint}&outputMint=${goal.token.mint}&amount=${spend}&slippageBps=${room * 100}&maxAccounts=${maxAccounts}`)
     const least = BigInt(route.otherAmountThreshold)
     if (least <= 0n) break
     if (least >= units && least * 100n <= units * BigInt(100 + spare)) {
-      const worth = unitsToNumber(spend, token.decimals) * price * 1e6
+      const worth = (unitsToNumber(spend, token.decimals) * price) / each
       if (Number(route.outAmount) < worth * (1 - loss / 100)) throw new PayError(`Swapping this much ${token.symbol} right now would lose more than ${loss}%. Try again in a moment, or pick another coin.`)
       return { token, spend, route }
     }
@@ -76,18 +80,19 @@ function explain(text: string, token: Token) {
 
 const amountIn = (data?: string[]) => { const d = Buffer.from(data?.[0] ?? '', 'base64'); return d.length >= 72 ? d.readBigUInt64LE(64) : 0n }
 
-export async function buildCardPayment(connection: Connection, p: { from: PublicKey; to: string; units: bigint; quote: Quote; price?: number }) {
-  const to = new PublicKey(p.to), { token } = p.quote
-  if (!PublicKey.isOnCurve(to.toBytes()) || to.equals(p.from)) throw new PayError('The card store gave an address we can’t pay safely. Nothing was sent.')
+export async function buildCardPayment(connection: Connection, p: { from: PublicKey; to: string; units: bigint; quote: Quote; price?: number; goal?: Goal }) {
+  const to = new PublicKey(p.to), { token } = p.quote, goal = p.goal ?? DOLLARS, native = goal.token.program === 'native'
+  if (!PublicKey.isOnCurve(to.toBytes()) || to.equals(p.from)) throw new PayError('That address can’t be paid safely, so nothing was sent.')
   const mine = getAssociatedTokenAddressSync(USDC, p.from), theirs = getAssociatedTokenAddressSync(USDC, to)
-  const pay = [createAssociatedTokenAccountIdempotentInstruction(p.from, theirs, to, USDC), createTransferCheckedInstruction(mine, USDC, theirs, p.from, p.units, 6)]
+  const pay = native ? [SystemProgram.transfer({ fromPubkey: p.from, toPubkey: to, lamports: p.units })]
+    : [createAssociatedTokenAccountIdempotentInstruction(p.from, theirs, to, USDC), createTransferCheckedInstruction(mine, USDC, theirs, p.from, p.units, 6)]
   let quote = p.quote
 
   // Some routes touch too many accounts to fit in one transaction with the payment. Ask for a smaller one.
   // If the price moves during the test run, or an exchange on the way is broken, start again from a fresh quote, twice at most.
   const sizes = [40, 28, 20]
   for (let n = 0, again = 0; n < sizes.length;) {
-    if (n || again) quote = await getQuote(token, p.units, p.price, sizes[n])
+    if (n || again) quote = await getQuote(token, p.units, p.price, sizes[n], goal)
     let before: TransactionInstruction[] = [], after: TransactionInstruction[] = [], tables: AddressLookupTableAccount[] = [], fee = 50_000
     if (quote.route) {
       const s = await jupiter('/swap-instructions', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ quoteResponse: quote.route, userPublicKey: p.from.toBase58(), wrapAndUnwrapSol: true }) })
@@ -98,8 +103,10 @@ export async function buildCardPayment(connection: Connection, p: { from: Public
       const keys = (s.addressLookupTableAddresses ?? []).map((k: string) => new PublicKey(k))
       if (keys.length) tables = (await connection.getMultipleAccountsInfo(keys)).flatMap((a, i) => (a ? [new AddressLookupTableAccount({ key: keys[i], state: AddressLookupTableAccount.deserialize(a.data) })] : []))
     }
-    // Closing the leftover wrapped SOL account comes last, so the payment is made first.
-    const steps = [...before, ...pay, ...after]
+    // Swapped SOL arrives wrapped, and closing that account is what unwraps it. Without that step the gift would come out of the payer's own SOL.
+    if (native && quote.route && !after.length) throw new PayError('The swap service sent something unexpected, so nothing was sent. Try again.')
+    // When paying in USDC, closing the leftover wrapped SOL account comes last, so the payment is made first.
+    const steps = native ? [...before, ...after, ...pay] : [...before, ...pay, ...after]
     checkInstructions(steps, p.from)
     const latest = await connection.getLatestBlockhash('confirmed')
     const make = (limit: number) => new VersionedTransaction(new TransactionMessage({
@@ -111,7 +118,8 @@ export async function buildCardPayment(connection: Connection, p: { from: Public
     try { size = trial.serialize().length } catch { /* Too big to even write down. */ }
     if (size > 1232) { if (!quote.route) break; n++; continue }
 
-    const sim = await connection.simulateTransaction(trial, { sigVerify: false, replaceRecentBlockhash: true, commitment: 'confirmed', accounts: { encoding: 'base64', addresses: [theirs.toBase58()] } })
+    const had = native ? BigInt((await connection.getAccountInfo(to, 'confirmed'))?.lamports ?? 0) : 0n
+    const sim = await connection.simulateTransaction(trial, { sigVerify: false, replaceRecentBlockhash: true, commitment: 'confirmed', accounts: { encoding: 'base64', addresses: [(native ? to : theirs).toBase58()] } })
     if (sim.value.err) {
       const text = JSON.stringify(sim.value.err) + (sim.value.logs ?? []).join('\n')
       const why = explain(text, token), broken = why === REJECTED
@@ -121,7 +129,8 @@ export async function buildCardPayment(connection: Connection, p: { from: Public
       }
       throw new PayError(why)
     }
-    if (amountIn(sim.value.accounts?.[0]?.data) !== p.units) throw new PayError('A test run didn’t pay the exact price, so nothing was sent. Try again.')
+    const landed = sim.value.accounts?.[0]
+    if (native ? BigInt(landed?.lamports ?? 0) - had < p.units : amountIn(landed?.data) !== p.units) throw new PayError('A test run didn’t pay the exact price, so nothing was sent. Try again.')
     return { tx: make(Math.min(1_400_000, Math.ceil((sim.value.unitsConsumed ?? 1_000_000) * 1.3) + 10_000)), lastValidBlockHeight: latest.lastValidBlockHeight, quote }
   }
   throw new PayError(`${token.symbol} can’t be swapped and paid in one go right now. Pick another coin.`)

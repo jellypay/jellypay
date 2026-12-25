@@ -1,6 +1,8 @@
 import { AddressLookupTableAccount, Connection, Keypair, PublicKey, TransactionMessage } from '@solana/web3.js'
 import { expect, it } from 'vitest'
+import { usdToUnits } from './amount'
 import { buildCardPayment, getQuote } from './cardpay'
+import { CHARITIES } from './charities'
 import { connectionConfig, fetchBalances, getTransaction } from './pay'
 import { PUBLIC_RPC } from './rpc'
 import { fetchPrices, TOKENS } from './tokens'
@@ -42,6 +44,17 @@ it.each(TOKENS.map((t) => t.id))('mainnet accepts a $5.05 card paid in %s, in on
   expect(size).toBeLessThanOrEqual(1232)
   // Never past the room for price moves plus the most a swap may lose, by the listed price.
   expect(dollars).toBeLessThan(id === 'jellypay' ? (5.05 * 1.03) / 0.95 / 0.9 : 5.05 * 1.07)
+}, 55_000)
+
+it.each(TOKENS.map((t, i) => [t.id, CHARITIES[i % CHARITIES.length]] as const))('mainnet accepts a $5 gift paid in %s', async (id, charity) => {
+  const token = TOKENS.find((t) => t.id === id)!, before = await fetchPrices(), goalAt = (sol: number) => ({ token: TOKENS.find((t) => t.id === 'sol')!, price: sol })
+  const from = await holderOf(id, ((await getQuote(token, usdToUnits('5', before.sol!, 9)!, before[id], 40, goalAt(before.sol!))).spend * 12n) / 10n)
+  const prices = await fetchPrices(), units = usdToUnits('5', prices.sol!, 9)!, goal = goalAt(prices.sol!)
+  const { tx, quote } = await buildCardPayment(c, { from, to: charity.sol, units, quote: await getQuote(token, units, prices[id], 40, goal), price: prices[id], goal })
+  const dollars = (Number(quote.spend) / 10 ** token.decimals) * prices[id]!
+  console.log(id, 'to', charity.name, 'costs', dollars.toFixed(3), 'size', tx.serialize().length)
+  expect(tx.serialize().length).toBeLessThanOrEqual(1232)
+  expect(dollars).toBeLessThan(id === 'jellypay' ? (5 * 1.03) / 0.95 / 0.9 : 5 * 1.07)
 }, 55_000)
 
 it('says so when the wallet doesn’t have enough', async () => {
