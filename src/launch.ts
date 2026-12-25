@@ -6,6 +6,9 @@
 /** The X account, without the @. */
 export const X_HANDLE: string = 'usejellypay'
 
+/** The public copy of this code. Update it whenever the site changes, so people can check they match. */
+export const CODE_URL = 'https://github.com/jellypay/jellypay'
+
 /** The JellyPay coin. Filled in by `node scripts/launch.mjs ADDRESS`, which reads the rest from Solana. */
 export const COIN: string = 'FTd7eGndbcfKzSdqMZNjmv7waeoLQHr7evQm7LXMpump'
 export const COIN_SYMBOL: string = 'JELLYPAY'
