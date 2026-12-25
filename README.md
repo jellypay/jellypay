@@ -47,6 +47,18 @@ Then run `npm test` and `npm run test:live`, commit and redeploy.
 - The list is in `src/lib/charities.ts`. Each address comes from the charity's own website, linked next to it, and each charity is on an official register. They have not partnered with JellyPay or approved it.
 - The team will give 50% of its JELLYPAY creator fees to these charities. After a gift is confirmed, add it to `OUR_GIFTS` so its receipt shows on the page.
 
+## Jelly Market
+
+The page at `#market` sells files made by holders: art, music, templates and guides. Buyers pay the seller directly in JELLYPAY, JELLYJELLY or JELLYT, and JellyPay takes nothing. It is built but not switched on.
+
+- `MARKET_ON` in `src/launch.ts` puts it in the menu. The server needs the storage below, `MARKET_SECRET` (32 or more random letters) and `MARKET_OWNER` (the wallets that run it, separated by commas). Never change `MARKET_SECRET`: it is what recognises old payments.
+- **How a file opens.** Each quote comes with a one-time key that only the server can make for that listing, buyer, coin and exact amount. It travels with the payment, so the server can read the payment back from Solana at any time and tell that it was paid in full. There is no list of buyers to lose. See `api/_market/market.js`.
+- New listings wait until an owner approves them at `#market/desk`. To let them go straight up, set `REVIEW` to false in `api/_market/market.js`.
+- The rules on file types, sizes and prices are in `src/lib/market-rules.js`. Zips and programs are not allowed, because that is how wallet drainers spread.
+- **Storage** is the Cloudflare project in `files-worker/`: KV for the files, a D1 database for the list. Files upload and download through addresses that only the server can sign, and that run out in minutes. `FILES_URL` and `FILES_SECRET` in Vercel connect it, and the same `FILES_SECRET` is set on the Cloudflare project. To change the code, edit `files-worker/site/_worker.js`, then run `npx wrangler pages deploy --branch main` in `files-worker`.
+- Free storage holds 1 GB and takes 1,000 files a day, shared with everything else on the Cloudflare account. New listings stop at 900 MB or 300 a day. Past a daily limit, storage stops until midnight UTC and nothing is charged or lost.
+- To try it on your own computer, run `npx vite build` and then `node scripts/market-local.mjs`. It keeps files in a folder, but payments are real.
+
 ## Solana connection
 
 Set `SOLANA_RPC_URL` in Vercel to your provider's address, then redeploy. It stays on the server. Add a spare after a comma if you have one. Without it, or if it is full or down, the app uses a public connection instead.

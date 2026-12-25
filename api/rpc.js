@@ -47,6 +47,19 @@ async function ask(url, body) {
 // Fetch errors can contain the address, and the address contains the key.
 const reason = (e) => (/^(status|code) -?\d+$/.test(e.message) ? e.message : e.name === 'TimeoutError' ? 'too slow' : 'unreachable')
 
+/** For our own server code, which has no browser to fall back to the public connection for it. */
+export async function askSolana(method, params) {
+  let problem
+  for (const url of [...servers(), 'https://solana-rpc.publicnode.com']) {
+    try {
+      const { result, error } = JSON.parse(await ask(url, { jsonrpc: '2.0', id: 1, method, params }))
+      if (!error) return result
+      problem = `code ${error.code}`
+    } catch (e) { problem = reason(e) }
+  }
+  throw new Error(`Solana didn't answer ${method}: ${problem}`)
+}
+
 async function health(res) {
   const out = []
   for (const url of servers()) {

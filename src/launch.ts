@@ -26,3 +26,6 @@ export const PAYMENTS_URL = `https://explorer.solana.com/address/${PAY_TAG}`
 
 /** Gift cards for real shops. The page is always at #spend. This puts it in the menu and on the front page. */
 export const CARDS_ON: boolean = false
+
+/** The Jelly Market. The page is always at #market. This puts it in the menu and on the front page. */
+export const MARKET_ON: boolean = false

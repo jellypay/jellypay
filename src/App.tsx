@@ -8,11 +8,12 @@ import { ForShops, RealShops } from './Home'
 import Shop from './Shop'
 import Spend from './Spend'
 import Give, { CauseList } from './Give'
+import Market from './Market'
 import { CopyButton, Dialog, Mark, PayWithJelly, saveCoin, savedCoin, short, TokenPicker, txUrl, useWhileVisible } from './ui'
 import { cleanInput, parseUnits, showPrice, showUnits, showUsd, unitsToNumber, usdToUnits } from './lib/amount'
 import { fetchBalances, findPayment, PayError, preparePayment, symbolOf, waitForPayment, type Balances, type Payment } from './lib/pay'
 import { checkGap } from './lib/rpc'
-import { CARDS_ON, CODE_URL, COIN, COIN_SYMBOL, PAYMENTS_URL, X_HANDLE } from './launch'
+import { CARDS_ON, CODE_URL, COIN, COIN_SYMBOL, MARKET_ON, PAYMENTS_URL, X_HANDLE } from './launch'
 import { isAddress, NAME_MAX, NOTE_MAX, parseRequest, requestLink, type PayRequest } from './lib/request'
 import { fetchPrices, getToken, TOKENS, type Prices, type TokenId } from './lib/tokens'
 import { useActivity, type Entry, type Settled } from './store'
@@ -449,7 +450,8 @@ export default function App() {
   const recents = [...new Set(mine.flatMap((e) => (e.kind === 'sent' ? [e.to] : [])))].slice(0, 3)
   const sharing = entries.find((e) => e.kind === 'request' && e.request.reference === shareRef)
 
-  const view = request ? 'pay' : hash === '#send' ? 'send' : hash === '#shop' ? 'shop' : hash === '#spend' ? 'spend' : hash === '#give' ? 'give' : 'home'
+  const stall = /^#market(?:\/(\w{1,20}))?$/.exec(hash)
+  const view = request ? 'pay' : stall ? 'market' : hash === '#send' ? 'send' : hash === '#shop' ? 'shop' : hash === '#spend' ? 'spend' : hash === '#give' ? 'give' : 'home'
   const go = (to: string) => { history.pushState(null, '', to || location.pathname); setHash(to); scrollTo({ top: 0 }) }
   const track = (r: PayRequest) => { change((all) => [{ kind: 'request', at: Date.now(), owner: r.to, request: r }, ...all]); setShareRef(r.reference) }
 
@@ -458,11 +460,12 @@ export default function App() {
       <div className="field-bg">
         <nav aria-label="Main">
           <a className="logo" href="./" onClick={(e) => { e.preventDefault(); go('') }}><img src="/icon.svg" alt="" width="36" height="36" />JellyPay</a>
-          {view !== 'pay' && <div className="links">{CARDS_ON && <a href="#spend" aria-current={view === 'spend' ? 'page' : undefined}>Spend</a>}<a href="#shop" className={CARDS_ON ? 'wide' : undefined} aria-current={view === 'shop' ? 'page' : undefined}>Shop</a><a href="#send" aria-current={view === 'send' ? 'page' : undefined}>Send</a><a href="#give" aria-current={view === 'give' ? 'page' : undefined}>Give</a>{COIN && view === 'home' && <a href="#coin">Coin</a>}</div>}
+          {view !== 'pay' && <div className="links">{CARDS_ON && <a href="#spend" aria-current={view === 'spend' ? 'page' : undefined}>Spend</a>}<a href="#shop" className={CARDS_ON ? 'wide' : undefined} aria-current={view === 'shop' ? 'page' : undefined}>Shop</a><a href="#send" aria-current={view === 'send' ? 'page' : undefined}>Send</a><a href="#give" aria-current={view === 'give' ? 'page' : undefined}>Give</a>{MARKET_ON && <a href="#market" aria-current={view === 'market' ? 'page' : undefined}>Market</a>}{COIN && view === 'home' && <a href="#coin">Coin</a>}</div>}
           {owner ? <button type="button" className="nav-cta" onClick={() => disconnect()} title="Disconnect wallet"><span className="wide">{owner.slice(0, 4)}</span>…{owner.slice(-4)}<span className="sr"> disconnect</span></button>
             : <button type="button" className="nav-cta" onClick={openWallet}>Connect<span className="wide"> wallet</span></button>}
         </nav>
         {view === 'shop' ? <Shop openWallet={openWallet} onCharge={track} /> : view === 'spend' ? <Spend prices={prices} balances={balances} openWallet={openWallet} onPaid={() => setTick((n) => n + 1)} />
+          : view === 'market' ? <Market page={stall?.[1]} prices={prices} balances={balances} openWallet={openWallet} go={go} onPaid={(p) => onSent({ state: p.state, signature: p.signature, token: p.coin, units: p.units, to: p.listing.seller }, `Bought ${p.listing.title}`)} />
           : view === 'give' ? <Give prices={prices} balances={balances} openWallet={openWallet} onGiven={(g) => onSent({ state: g.state, signature: g.signature, token: 'sol', units: g.units, to: g.charity.sol }, `Gift to ${g.charity.name}`)} /> : (
           <main className={view === 'home' ? 'hero' : 'hero compact'}>
             <div className="pitch">

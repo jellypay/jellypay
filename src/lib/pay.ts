@@ -63,9 +63,11 @@ export interface PaymentInput {
   units: bigint
   note?: string
   reference?: PublicKey
+  /** A second key to find it by: the market's is the same every time for one buyer and one listing. */
+  receipt?: PublicKey
 }
 
-export function buildInstructions({ from, to, token, units, note, reference }: PaymentInput): TransactionInstruction[] {
+export function buildInstructions({ from, to, token, units, note, reference, receipt }: PaymentInput): TransactionInstruction[] {
   const out: TransactionInstruction[] = []
   if (note) out.push(new TransactionInstruction({ programId: MEMO_PROGRAM, keys: [], data: Buffer.from(note, 'utf8') }))
 
@@ -80,6 +82,7 @@ export function buildInstructions({ from, to, token, units, note, reference }: P
     transfer = createTransferCheckedInstruction(ataOf(token, from), mint, dest, from, units, token.decimals, [], program)
   }
   tagPayment(transfer)
+  if (receipt) transfer.keys.push({ pubkey: receipt, isSigner: false, isWritable: false })
   // Solana Pay convention: a throwaway key on the transfer makes the payment findable later.
   if (reference) transfer.keys.push({ pubkey: reference, isSigner: false, isWritable: false })
   out.push(transfer)

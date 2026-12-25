@@ -1,0 +1,8 @@
+{
+  "name": "jellypay-files",
+  // Pages rather than a plain Worker, for an address without the account's name in it.
+  "pages_build_output_dir": "site",
+  "compatibility_date": "2026-12-01",
+  "d1_databases": [{ "binding": "DB", "database_name": "jellypay-market", "database_id": "653ee750-5464-4b08-9177-798c810a2c09" }],
+  "kv_namespaces": [{ "binding": "FILES", "id": "9199cbb6bf1e4d4c9f4ae7323a4b1dcb" }]
+}

@@ -3,3 +3,7 @@ node_modules
 dist
 launch
 test
+files-worker
+.market-local
+.env*
+.wrangler

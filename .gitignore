@@ -5,3 +5,5 @@ dist
 .vercel
 
 .vercel
+.market-local
+.wrangler
