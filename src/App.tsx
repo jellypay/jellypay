@@ -12,7 +12,7 @@ import { CopyButton, Dialog, Mark, PayWithJelly, saveCoin, savedCoin, short, Tok
 import { cleanInput, parseUnits, showPrice, showUnits, showUsd, unitsToNumber, usdToUnits } from './lib/amount'
 import { fetchBalances, findPayment, PayError, preparePayment, symbolOf, waitForPayment, type Balances, type Payment } from './lib/pay'
 import { checkGap } from './lib/rpc'
-import { CARDS_ON, CODE_URL, COIN, COIN_SYMBOL, X_HANDLE } from './launch'
+import { CARDS_ON, CODE_URL, COIN, COIN_SYMBOL, PAYMENTS_URL, X_HANDLE } from './launch'
 import { isAddress, NAME_MAX, NOTE_MAX, parseRequest, requestLink, type PayRequest } from './lib/request'
 import { fetchPrices, getToken, TOKENS, type Prices, type TokenId } from './lib/tokens'
 import { useActivity, type Entry, type Settled } from './store'
@@ -485,7 +485,7 @@ export default function App() {
       {view === 'home' && <>
       {COIN && (
         <section className="notice" id="coin">
-          <div><h2>The JellyPay coin</h2><p>Pay with {COIN_SYMBOL} at any JellyPay checkout. This is the only real one. Check the whole address, because copycats will use our name.</p><p>You can also <a href={CODE_URL} target="_blank" rel="noreferrer">read all of our code</a>.</p></div>
+          <div><h2>The JellyPay coin</h2><p>Pay with {COIN_SYMBOL} at any JellyPay checkout. This is the only real one. Check the whole address, because copycats will use our name.</p><p>Don’t take our word for it. <a href={CODE_URL} target="_blank" rel="noreferrer">Read all of our code</a>, or <a href={PAYMENTS_URL} target="_blank" rel="noreferrer">see new JellyPay payments on Solana</a> as they come in.</p></div>
           <div className="address"><code>{COIN}</code><div className="row"><CopyButton text={COIN} label="Copy address" className="button" /><a className="button ghost" href={`https://solscan.io/token/${COIN}`} target="_blank" rel="noreferrer">See it on Solscan</a></div></div>
         </section>
       )}
@@ -531,7 +531,7 @@ export default function App() {
 
       <footer>
         <p>JellyPay is an independent project. It is not run or approved by JellyJelly, Jelly Terminal, Venmo or Help Somebody{(CARDS_ON || view === 'spend') && ', or by Bitrefill or the shops whose cards it sells'}, or by the charities it lists. Coin prices can fall fast, and payments can’t be undone.</p>
-        <p>{X_HANDLE && <a href={`https://x.com/${X_HANDLE}`} target="_blank" rel="noreferrer">JellyPay on X</a>} <a href={CODE_URL} target="_blank" rel="noreferrer">Our code</a> <a href="https://jellyterminal.fun" target="_blank" rel="noreferrer">Jelly Terminal</a> <a href="https://jup.ag" target="_blank" rel="noreferrer">Prices from Jupiter</a></p>
+        <p>{X_HANDLE && <a href={`https://x.com/${X_HANDLE}`} target="_blank" rel="noreferrer">JellyPay on X</a>} <a href={CODE_URL} target="_blank" rel="noreferrer">Our code</a> <a href={PAYMENTS_URL} target="_blank" rel="noreferrer">Payments on Solana</a> <a href="https://jellyterminal.fun" target="_blank" rel="noreferrer">Jelly Terminal</a> <a href="https://jup.ag" target="_blank" rel="noreferrer">Prices from Jupiter</a></p>
       </footer>
 
       {walletOpen && <WalletDialog onClose={closeWallet} />}

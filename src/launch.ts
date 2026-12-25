@@ -21,6 +21,8 @@ export const COIN_PROGRAM: 'spl' | 'token-2022' = 'token-2022'
  * nobody has a key for it: it is worked out from the word "jellypay", and lib.test.ts checks that.
  */
 export const PAY_TAG: string = 'HoDGY9YfSMNGVSSf6VTch9tnQpczc9bYFC6WqnDmf7kc'
+/** The public list of those payments. */
+export const PAYMENTS_URL = `https://explorer.solana.com/address/${PAY_TAG}`
 
 /** Gift cards for real shops. The page is always at #spend. This puts it in the menu and on the front page. */
 export const CARDS_ON: boolean = false
