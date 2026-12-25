@@ -1,0 +1,11 @@
+{
+  "client_id": "https://jellypay.fun/bitrefill-client.json",
+  "client_name": "JellyPay",
+  "client_uri": "https://jellypay.fun/",
+  "logo_uri": "https://jellypay.fun/icon.svg",
+  "redirect_uris": ["https://jellypay.fun/"],
+  "grant_types": ["client_credentials"],
+  "response_types": [],
+  "token_endpoint_auth_method": "none",
+  "scope": "mcp"
+}

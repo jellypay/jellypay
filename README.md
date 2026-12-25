@@ -1,0 +1,48 @@
+# JellyPay
+
+Pay with jelly at checkout. This is all the code behind https://jellypay.fun.
+
+## Check it yourself
+
+- **Your money goes straight to the person you pay.** The payment is built in `buildInstructions` in `src/lib/pay.ts`: one transfer from your wallet to theirs. No JellyPay wallet and no JellyPay fee appear anywhere in this code.
+- **We never see your keys.** Your own wallet shows every payment and asks you to approve it. JellyPay never asks for a seed phrase, so anyone who does is not us.
+- **The live site is built from this code.** With Node 24, run `npm ci --legacy-peer-deps` and `npm run build`. The files in `dist/assets` should have the same names and contents as the ones jellypay.fun loads. The names change whenever the code does.
+- **There is one JellyPay coin:** `FTd7eGndbcfKzSdqMZNjmv7waeoLQHr7evQm7LXMpump`
+
+JellyPay is an independent project. It is not run or approved by JellyJelly or Jelly Terminal. Payments on Solana can't be undone.
+
+## How it works
+
+Checkout with JELLYPAY, JELLYJELLY, JELLYT, SOL or USDC on Solana. Payments go from the customer's wallet to the shop's; JellyPay holds nothing. The server code is three small functions: `api/prices.js`, a shared 10 second price cache, `api/rpc.js`, the private Solana connection, and `api/cards.js`, which orders gift cards.
+
+- `npm run dev`: http://localhost:5183
+- `npm test`: unit tests. `npm run test:live`: read-only checks against Solana mainnet.
+- `npm run build`: static site in `dist/`
+
+`public/jellypay.js` is the button shops embed. `public/jellypay-verify.mjs` is the server check they must run before shipping goods.
+
+## Switching on the X link and the JellyPay coin
+
+Both live in `src/launch.ts` and stay out of the page, and its code, while they are empty.
+
+- X link: put the name in `X_HANDLE`, without the @.
+- Coin: run `node scripts/launch.mjs CONTRACT_ADDRESS`. Copy the address from the launch page, never type it. The script reads the name, ticker and type from Solana, refuses a coin whose rules could break payments, and adds it to the page, checkout, the price server and the shops' check.
+
+Then run `npm test` and `npm run test:live`, commit and redeploy.
+
+## Gift cards
+
+`#spend` sells US gift cards from Bitrefill for any coin JellyPay takes. One transaction swaps the coin to USDC and pays Bitrefill the exact price. If either half fails, neither happens. JellyPay never holds the money or the code.
+
+- `CARDS_ON` in `src/launch.ts` puts it in the menu and on the front page. The page itself always works at `#spend`.
+- To add a shop, put its Bitrefill id and limits in both `src/lib/cards.ts` and `api/cards.js`. `npm test` fails if they differ.
+- `public/bitrefill-client.json` names JellyPay to Bitrefill. Orders stop working if it moves.
+- Bitrefill allows 30 requests a minute. Past that, buyers are told the store is busy. Ask Bitrefill for more before a big launch.
+
+## Solana connection
+
+Set `SOLANA_RPC_URL` in Vercel to your provider's address, then redeploy. It stays on the server. Add a spare after a comma if you have one. Without it, or if it is full or down, the app uses a public connection instead.
+
+`/api/rpc` in a browser shows whether the private connection works: `{"private":true,...}`.
+
+On a paid Helius plan you can set `VITE_RPC_URL` to a secure URL instead, so browsers call Helius directly and Vercel runs fewer functions. Never put a normal key there: it ships to the browser.
