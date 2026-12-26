@@ -1,8 +1,11 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { COIN } from './launch'
 import { showPrice, showUnits } from './lib/amount'
 import { symbolOf, type Balances } from './lib/pay'
 import { getToken, TOKENS, type Prices, type TokenId } from './lib/tokens'
+
+/** How wide an amount is in this typeface, dollar sign included, so .amount can shrink until all of it shows. */
+export const fit = (typed: string) => ({ '--w': [...(typed || '0')].reduce((w, c) => w + (c === '.' ? 0.31 : 0.69), 0.66).toFixed(2) }) as CSSProperties
 
 /** The invisible joiners stop an address breaking across two lines. */
 export const short = (a: string) => `${a.slice(0, 4)}\u2060…\u2060${a.slice(-4)}`

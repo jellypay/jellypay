@@ -7,7 +7,7 @@ import { cardById, CARDS, placeOrder, readOrder, type Card, type CardStatus, typ
 import { PayError, waitForPayment, type Balances } from './lib/pay'
 import { getToken, type Prices, type TokenId } from './lib/tokens'
 import { useCards, type Bought } from './store'
-import { CopyButton, Mark, PayWithJelly, saveCoin, savedCoin, TokenPicker, txUrl, useWhileVisible } from './ui'
+import { CopyButton, fit, Mark, PayWithJelly, saveCoin, savedCoin, TokenPicker, txUrl, useWhileVisible } from './ui'
 
 const TERMS = 'https://www.bitrefill.com/terms/'
 const MINUTE = 60_000
@@ -223,7 +223,7 @@ export default function Spend(p: Shared) {
           : (
             <form className="stage" noValidate onSubmit={(e) => { e.preventDefault(); void next() }}>
               <Jelly nudge={value + card.id}>
-                <label className="amount" data-long={value.length > 5 ? 1 : 0}><span className="sr">Card value in dollars</span><i>$</i>
+                <label className="amount" data-long={value.length > 5 ? 1 : 0} style={fit(value)}><span className="sr">Card value in dollars</span><i>$</i>
                   <span className="grow" data-value={value || '0'}><input ref={amountRef} inputMode="decimal" autoComplete="off" placeholder="0" size={1} value={value} disabled={busy} aria-invalid={tried && !!amountError} aria-describedby="card-help" onChange={(e) => { setError(null); setValue(cleanInput(e.target.value, 2).slice(0, 6)) }} /></span></label>
               </Jelly>
               <div className="panel">

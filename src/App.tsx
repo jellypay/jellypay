@@ -11,7 +11,7 @@ import Give, { CauseList } from './Give'
 import { CashPage, OrderIntro, OrderPage } from './Dollars'
 import Market from './Market'
 import { SplitIntro, SplitPage, TabPage } from './Split'
-import { CopyButton, Dialog, Mark, PayWithJelly, saveCoin, savedCoin, short, TokenPicker, txUrl, useWhileVisible } from './ui'
+import { CopyButton, Dialog, fit, Mark, PayWithJelly, saveCoin, savedCoin, short, TokenPicker, txUrl, useWhileVisible } from './ui'
 import { cleanInput, parseUnits, showPrice, showUnits, showUsd, unitsToNumber, usdToUnits } from './lib/amount'
 import { fetchBalances, findPayment, symbolOf, type Balances, type Payment } from './lib/pay'
 import { checkGap } from './lib/rpc'
@@ -151,7 +151,7 @@ function Composer({ prices, balances, openWallet, onSent, onRequest, recents, qu
   return (
     <form className="stage" noValidate onSubmit={(e) => { e.preventDefault(); submit() }}>
       <Jelly nudge={value + unit + mode + token}>
-        <label className="amount" data-long={value.length > 8 ? 2 : value.length > 5 ? 1 : 0}>
+        <label className="amount" data-long={value.length > 8 ? 2 : value.length > 5 ? 1 : 0} style={fit(value)}>
           <span className="sr">Amount in {unit === 'usd' ? 'dollars' : t?.symbol}</span>
           {unit === 'usd' && <i>$</i>}
           <span className="grow" data-value={value || '0'}>
@@ -273,7 +273,7 @@ function PayLink({ request, prices, balances, openWallet, onSent, onLeave }: Sha
     <div className="stage sheet">
       <Jelly nudge={token + typed}>
         {isOpen ? (
-          <label className="amount" data-long={typed.length > 8 ? 2 : typed.length > 5 ? 1 : 0}><span className="sr">Amount in dollars</span><i>$</i>
+          <label className="amount" data-long={typed.length > 8 ? 2 : typed.length > 5 ? 1 : 0} style={fit(typed)}><span className="sr">Amount in dollars</span><i>$</i>
             <span className="grow" data-value={typed || '0'}><input inputMode="decimal" autoComplete="off" placeholder="0" size={1} value={typed} disabled={!!busy} onChange={(e) => setTyped(cleanInput(e.target.value, 2))} /></span></label>
         ) : (
           <p className="amount-text"><span>{request.unit === 'usd' ? showUsd(Number(amount)) : showUnits(units!, t.decimals)}</span></p>

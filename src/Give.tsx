@@ -7,7 +7,7 @@ import { buildCardPayment, getQuote, jumped, roomFor, type Quote } from './lib/c
 import { CHARITIES, GIFT_MAX, GIFT_MIN, GIFT_MIN_LAMPORTS, OUR_GIFTS, type Charity } from './lib/charities'
 import { PayError, waitForPayment, type Balances } from './lib/pay'
 import { getToken, type Prices, type TokenId } from './lib/tokens'
-import { Mark, PayWithJelly, saveCoin, savedCoin, short, TokenPicker, txUrl, useWhileVisible } from './ui'
+import { fit, Mark, PayWithJelly, saveCoin, savedCoin, short, TokenPicker, txUrl, useWhileVisible } from './ui'
 
 const SOL = getToken('sol')
 const FEES = 5_000_000n
@@ -124,7 +124,7 @@ export default function Give({ prices, balances, openWallet, onGiven }: Shared) 
         ) : (
           <form className="stage" noValidate onSubmit={(e) => { e.preventDefault(); void give() }}>
             <Jelly nudge={value + charity.id}>
-              <label className="amount" data-long={value.length > 6 ? 2 : value.length > 4 ? 1 : 0}><span className="sr">Gift in dollars</span><i>$</i>
+              <label className="amount" data-long={value.length > 6 ? 2 : value.length > 4 ? 1 : 0} style={fit(value)}><span className="sr">Gift in dollars</span><i>$</i>
                 <span className="grow" data-value={value || '0'}><input ref={amountRef} inputMode="decimal" autoComplete="off" placeholder="0" size={1} value={value} disabled={!!busy} aria-invalid={tried && !!amountError} aria-describedby="gift-help" onChange={(e) => { setError(null); setValue(cleanInput(e.target.value, 2).slice(0, 8)) }} /></span></label>
             </Jelly>
             <div className="panel">

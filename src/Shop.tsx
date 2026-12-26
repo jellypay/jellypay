@@ -7,7 +7,7 @@ import { cleanInput, parseUnits, showUnits } from './lib/amount'
 import { getTransaction, receivedIn, symbolOf, type Received } from './lib/pay'
 import { NAME_MAX, requestLink, type PayRequest } from './lib/request'
 import { getToken } from './lib/tokens'
-import { CopyButton, txUrl } from './ui'
+import { CopyButton, fit, txUrl } from './ui'
 
 const NAME_KEY = 'jellypay.shop'
 const signKey = (owner: string) => `jellypay.sign.${owner}`
@@ -84,7 +84,7 @@ function Till({ owner, name, onCharge }: { owner: string; name: string; onCharge
       onCharge({ to: owner, token: 'any', unit: 'usd', amount: value.replace(/\.$/, ''), reference: Keypair.generate().publicKey.toBase58(), name: name || undefined, shop: {} })
       setValue('')
     }}>
-      <Jelly nudge={value}><label className="amount" data-long={value.length > 8 ? 2 : value.length > 5 ? 1 : 0}><span className="sr">Total in dollars</span><i>$</i><span className="grow" data-value={value || '0'}><input inputMode="decimal" autoComplete="off" placeholder="0" size={1} value={value} onChange={(e) => setValue(cleanInput(e.target.value, 2))} /></span></label></Jelly>
+      <Jelly nudge={value}><label className="amount" data-long={value.length > 8 ? 2 : value.length > 5 ? 1 : 0} style={fit(value)}><span className="sr">Total in dollars</span><i>$</i><span className="grow" data-value={value || '0'}><input inputMode="decimal" autoComplete="off" placeholder="0" size={1} value={value} onChange={(e) => setValue(cleanInput(e.target.value, 2))} /></span></label></Jelly>
       <div className="panel"><button className="button" disabled={!ok}>{ok ? 'Show code to customer' : 'Enter the total'}</button><p className="hint">They choose the coin. You see it here when it lands.</p></div>
     </form>
   )

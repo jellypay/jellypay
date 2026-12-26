@@ -11,7 +11,7 @@ import {
 import { PayError, waitForPayment, type Balances } from './lib/pay'
 import { getToken, type Prices, type TokenId } from './lib/tokens'
 import { useDollars, type DollarOrder } from './store'
-import { CopyButton, Mark, PayWithJelly, saveCoin, savedCoin, TokenPicker, txUrl, useWhileVisible } from './ui'
+import { CopyButton, fit, Mark, PayWithJelly, saveCoin, savedCoin, TokenPicker, txUrl, useWhileVisible } from './ui'
 
 const money = (cents: number) => showUsd(cents / 100)
 const messageOf = (e: unknown, fallback: string) => (e instanceof PayError ? e.message : fallback)
@@ -184,7 +184,7 @@ function Agree({ agreed, tried, onChange, children }: { agreed: boolean; tried: 
 function AmountInput({ value, onChange, label, invalid, inputRef, nudge }: { value: string; onChange: (v: string) => void; label: string; invalid: boolean; inputRef: React.RefObject<HTMLInputElement | null>; nudge: string }) {
   return (
     <Jelly nudge={value + nudge}>
-      <label className="amount" data-long={value.length > 5 ? 1 : 0}><span className="sr">{label}</span><i>$</i>
+      <label className="amount" data-long={value.length > 5 ? 1 : 0} style={fit(value)}><span className="sr">{label}</span><i>$</i>
         <span className="grow" data-value={value || '0'}><input ref={inputRef} inputMode="decimal" autoComplete="off" placeholder="0" size={1} value={value} aria-invalid={invalid} aria-describedby="amount-help" onChange={(e) => onChange(cleanInput(e.target.value, 2).slice(0, 6))} /></span></label>
     </Jelly>
   )

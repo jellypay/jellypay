@@ -31,6 +31,7 @@ h1 { font-size: clamp(3rem, 7.4vw, 6.75rem); line-height: 1.04; overflow-wrap: a
 .jelly-inner { position: absolute; inset: 24% 12% 14%; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--deep); transform-origin: 50% 100%; }
 .amount { display: flex; align-items: baseline; justify-content: center; max-width: 100%; font: 400 5.25rem/1 var(--display); cursor: text; }
 .amount[data-long='1'] { font-size: 3.5rem; } .amount[data-long='2'] { font-size: 2.4rem; }
+@supports (width: 1cqi) { .jelly-inner { container-type: inline-size; } .jelly-inner .amount[data-long] { font-size: min(var(--big, 5.25rem), 97cqi / var(--w, 1.35)); } }
 .amount i { font-style: normal; }
 .grow { display: inline-grid; } .grow::after { content: attr(data-value); visibility: hidden; white-space: pre; }
 .grow::after, .grow input { grid-area: 1 / 1; min-width: 0; }
@@ -100,7 +101,7 @@ dialog[open] { animation: pop .22s cubic-bezier(.2, .9, .3, 1.2); } @keyframes p
   .coins li { grid-template-columns: 34px minmax(0, 1fr) auto; row-gap: 0; } .coins li > a { grid-column: 2; justify-self: start; }
 }
 @media (max-width: 480px) {
-  .hero { padding-inline: 12px; padding-bottom: 32px; } .panel { padding: 44px 16px 22px; border-radius: 28px; } .amount { font-size: 4.25rem; } .amount[data-long='1'] { font-size: 2.9rem; } .amount[data-long='2'] { font-size: 1.9rem; }
+  .hero { padding-inline: 12px; padding-bottom: 32px; } .panel { padding: 44px 16px 22px; border-radius: 28px; } .amount { --big: 4.25rem; font-size: 4.25rem; } .amount[data-long='1'] { font-size: 2.9rem; } .amount[data-long='2'] { font-size: 1.9rem; }
   .tokens label { padding-inline: 10px; gap: 8px; } .tokens b { font-size: .875rem; } .tokens .mark { width: 28px; height: 28px; }
 }
 .notice { max-width: none; background: var(--pink); display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 32px clamp(40px, 7vw, 112px); align-items: center; padding-block: clamp(56px, 7vw, 96px); padding-inline: max(var(--gutter), calc((100vw - 1360px) / 2 + 72px)); scroll-margin-top: 0; }
