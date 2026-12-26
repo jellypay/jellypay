@@ -48,6 +48,7 @@ Then run `npm test` and `npm run test:live`, commit and redeploy.
 
 `#order` pays a store order and `#cash` sends someone dollars, both with any coin JellyPay takes. [Laso Finance](https://docs.laso.finance) makes the card or sends the cash, and JellyPay adds no fee.
 
+- Store orders are in beta and go up to $50. `ORDERS_ON` in `src/launch.ts` puts them in the menu and on the front page, and `CASH_ON` does the same for cash, which is built but not switched on. Both pages always work at their links.
 - There are two approvals. The first swaps the coin to USDC inside the payer's own wallet. The second pays Laso the exact price in USDC with [x402](https://www.x402.org), and Laso covers Solana's fee. Paying in USDC skips the first.
 - `src/lib/dollars.ts` refuses to pay unless the address, coin and price are the ones it expects. If Laso changes its address, `LASO_WALLET` has to be checked and updated by hand.
 - Laso's payment format has no room for the JellyPay tag, so these payments aren't on the public list.

@@ -3,7 +3,7 @@
 // The buyer's own wallet pays Laso directly. Nothing here can move money without a payment they signed.
 const LASO = 'https://laso.finance'
 /** Smallest and largest order, in dollars. Keep in step with src/lib/dollars.ts. */
-export const LIMITS = { card: [5, 200], link: [10, 200], venmo: [5, 200], paypal: [5, 200] }
+export const LIMITS = { card: [5, 50], link: [10, 200], venmo: [5, 200], paypal: [5, 200] }
 // Laso sees this server's country and not the visitor's, so the places it won't serve are stopped here.
 const BLOCKED = new Set('AF AL BY CF CU CD ER ET IR IQ LB LY ML MM NI KP RU SO SS SD SY TN TR UA VE YE ZW'.split(' '))
 

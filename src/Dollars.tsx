@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useConnection, useWallet } from '@solana/wallet-adapter-react'
 import Jelly from './Jelly'
+import { X_HANDLE } from './launch'
 import { cleanInput, showUnits, showUsd } from './lib/amount'
 import { buildSwap, getQuote, jumped, quoteDollars, roomFor, type Quote } from './lib/cardpay'
 import {
@@ -200,11 +201,13 @@ function Tap({ text, label, children }: { text: string; label: string; children:
   return <button type="button" className="tap" aria-label={`Copy ${label}`} onClick={async () => { try { await navigator.clipboard.writeText(text); setDone(true); setTimeout(() => setDone(false), 1400) } catch { /* The number is on screen to type in. */ } }}>{children}<small aria-live="polite">{done ? 'Copied' : label}</small></button>
 }
 
+const CardJelly = () => <svg viewBox="8 10 48 40" aria-hidden="true"><path d="M10 43C10 22 19 12 32 12s22 10 22 31c0 5-7.300 5-7.300 0 0 5-7.300 5-7.300 0 0 5-7.400 5-7.400 0 0 5-7.300 5-7.300 0 0 5-7.400 5-7.400 0 0 5-7.300 5-7.300 0Z" /></svg>
+
 function PayCard({ card }: { card: StoreCard }) {
   const d = card.details!
   return (
     <div className="pay-card">
-      <svg viewBox="8 10 48 40" aria-hidden="true"><path d="M10 43C10 22 19 12 32 12s22 10 22 31c0 5-7.300 5-7.300 0 0 5-7.300 5-7.300 0 0 5-7.400 5-7.400 0 0 5-7.300 5-7.300 0 0 5-7.400 5-7.400 0 0 5-7.300 5-7.300 0Z" /></svg>
+      <CardJelly />
       <b>{showUsd(d.balance ?? card.dollars)}</b>
       <Tap text={d.number} label="card number"><span className="digits">{d.number.replace(/(\d{4})(?=\d)/g, '$1 ')}</span></Tap>
       <div><Tap text={`${d.month}/${d.year}`} label="expiry"><span>{d.month}/{d.year}</span></Tap><Tap text={d.cvv} label="CVV"><span>{d.cvv}</span></Tap></div>
@@ -353,6 +356,16 @@ function CardList({ orders, onOpen }: { orders: DollarOrder[]; onOpen: (o: Dolla
   )
 }
 
+/** The front page's introduction: what you walk away with is a card. */
+export function OrderIntro({ onOpen }: { onOpen: () => void }) {
+  return (
+    <section className="split-home" id="store-orders">
+      <div><h2>Your cart, paid in jelly.</h2><p>Type your order total and pay from your wallet. You get a card for exactly that, to use at most US stores. It’s in beta, so orders go up to ${LIMITS.card[1]} for now.</p><button type="button" className="button" onClick={onOpen}>Pay for an order</button></div>
+      <div className="pay-card" aria-hidden="true"><CardJelly /><b>$27.53</b><span>•••• •••• •••• ••••</span></div>
+    </section>
+  )
+}
+
 export function OrderPage(p: Shared) {
   const { publicKey } = useWallet()
   const { orders, open, show, box, save, drop } = useOrders(p)
@@ -361,7 +374,7 @@ export function OrderPage(p: Shared) {
   const [agreed, setAgreed] = useState(false)
   const [tried, setTried] = useState(false)
   const amountRef = useRef<HTMLInputElement>(null)
-  const typed = toCents(value || '0'), cents = tip ? Math.ceil(typed * 1.2) : typed, wrong = amountError('card', cents, 'Orders'), owner = publicKey?.toBase58()
+  const typed = toCents(value || '0'), cents = tip ? Math.ceil(typed * 1.2) : typed, wrong = amountError('card', cents, 'Orders'), over = cents > LIMITS.card[1] * 100, owner = publicKey?.toBase58()
   const check = () => {
     setTried(true)
     if (wrong) amountRef.current?.focus(); else if (!agreed) document.getElementById('agree')?.focus()
@@ -375,7 +388,8 @@ export function OrderPage(p: Shared) {
           <form className="stage" noValidate onSubmit={(e) => e.preventDefault()}>
             <AmountInput value={value} onChange={setValue} label="Order total in dollars" invalid={tried && !!wrong} inputRef={amountRef} nudge="" />
             <div className="panel">
-              <p id="amount-help" className={(tried || cents > 20_000) && wrong ? 'field-error' : 'hint'} role="alert">{(tried || cents > 20_000) && wrong ? wrong : 'Use the final total, with tax and shipping.'}</p>
+              <p id="amount-help" className={(tried || over) && wrong ? 'field-error' : 'hint'} role="alert">{(tried || over) && wrong ? wrong : 'Use the final total, with tax and shipping.'}</p>
+              <p className="beta"><b>This is a beta.</b> We’ve tested it without real money, and the first real orders are starting now. Start small. If your card doesn’t show up, {X_HANDLE ? <a href={`https://x.com/${X_HANDLE}`} target="_blank" rel="noreferrer">message us on X</a> : `email ${LASO_HELP}`}.</p>
               <label className="agree"><input type="checkbox" checked={tip} onChange={(e) => setTip(e.target.checked)} /><span>It’s a restaurant or delivery. Add 20%, because they hold extra for the tip.{tip && typed > 0 && <b> Card: {money(cents)}</b>}</span></label>
               <PayBox order={{ kind: 'card', cents }} ok={!wrong} onCheck={check} {...box}>
                 <Agree agreed={agreed} tried={tried} onChange={setAgreed}>I’m 18 or older and this is a US store.</Agree>

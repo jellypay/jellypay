@@ -8,14 +8,14 @@ import { ForShops, RealShops } from './Home'
 import Shop from './Shop'
 import Spend from './Spend'
 import Give, { CauseList } from './Give'
-import { CashPage, OrderPage } from './Dollars'
+import { CashPage, OrderIntro, OrderPage } from './Dollars'
 import Market from './Market'
 import { SplitIntro, SplitPage, TabPage } from './Split'
 import { CopyButton, Dialog, Mark, PayWithJelly, saveCoin, savedCoin, short, TokenPicker, txUrl, useWhileVisible } from './ui'
 import { cleanInput, parseUnits, showPrice, showUnits, showUsd, unitsToNumber, usdToUnits } from './lib/amount'
 import { fetchBalances, findPayment, symbolOf, type Balances, type Payment } from './lib/pay'
 import { checkGap } from './lib/rpc'
-import { CARDS_ON, CODE_URL, COIN, COIN_SYMBOL, DOLLARS_ON, MARKET_ON, PAYMENTS_URL, SPLIT_ON, X_HANDLE } from './launch'
+import { CARDS_ON, CASH_ON, CODE_URL, COIN, COIN_SYMBOL, MARKET_ON, ORDERS_ON, PAYMENTS_URL, SPLIT_ON, X_HANDLE } from './launch'
 import { isAddress, NAME_MAX, NOTE_MAX, parseRequest, requestLink, type PayRequest } from './lib/request'
 import { parseTab, tabLink } from './lib/split'
 import { fetchPrices, getToken, TOKENS, type Prices, type TokenId } from './lib/tokens'
@@ -428,7 +428,7 @@ export default function App() {
       <div className="field-bg">
         <nav aria-label="Main">
           <a className="logo" href="./" onClick={(e) => { e.preventDefault(); go('') }}><img src="/icon.svg" alt="" width="36" height="36" />JellyPay</a>
-          {view !== 'pay' && view !== 'tab' && <div className="links">{SPLIT_ON && <a href="#split" aria-current={view === 'split' ? 'page' : undefined}>Split</a>}{DOLLARS_ON && <><a href="#order" aria-current={view === 'order' ? 'page' : undefined}>Pay</a><a href="#cash" aria-current={view === 'cash' ? 'page' : undefined}>Cash</a></>}{CARDS_ON && <a href="#spend" aria-current={view === 'spend' ? 'page' : undefined}>Spend</a>}<a href="#shop" className={CARDS_ON || DOLLARS_ON || SPLIT_ON ? 'wide' : undefined} aria-current={view === 'shop' ? 'page' : undefined}>Shop</a><a href="#send" aria-current={view === 'send' ? 'page' : undefined}>Send</a><a href="#give" className={DOLLARS_ON ? 'wide' : undefined} aria-current={view === 'give' ? 'page' : undefined}>Give</a>{MARKET_ON && <a href="#market" aria-current={view === 'market' ? 'page' : undefined}>Market</a>}{COIN && view === 'home' && <a href="#coin">Coin</a>}</div>}
+          {view !== 'pay' && view !== 'tab' && <div className="links">{ORDERS_ON && <a href="#order" aria-current={view === 'order' ? 'page' : undefined}>Order</a>}{SPLIT_ON && <a href="#split" aria-current={view === 'split' ? 'page' : undefined}>Split</a>}{CASH_ON && <a href="#cash" aria-current={view === 'cash' ? 'page' : undefined}>Cash</a>}{CARDS_ON && <a href="#spend" aria-current={view === 'spend' ? 'page' : undefined}>Spend</a>}<a href="#shop" className={CARDS_ON || ORDERS_ON || CASH_ON || SPLIT_ON || MARKET_ON ? 'wide' : undefined} aria-current={view === 'shop' ? 'page' : undefined}>Shop</a><a href="#send" aria-current={view === 'send' ? 'page' : undefined}>Send</a><a href="#give" className={ORDERS_ON || CASH_ON || MARKET_ON ? 'wide' : undefined} aria-current={view === 'give' ? 'page' : undefined}>Give</a>{MARKET_ON && <a href="#market" aria-current={view === 'market' ? 'page' : undefined}>Market</a>}{COIN && view === 'home' && <a href="#coin">Coin</a>}</div>}
           {owner ? <button type="button" className="nav-cta" onClick={() => disconnect()} title="Disconnect wallet"><span className="wide">{owner.slice(0, 4)}</span>…{owner.slice(-4)}<span className="sr"> disconnect</span></button>
             : <button type="button" className="nav-cta" onClick={openWallet}>Connect<span className="wide"> wallet</span></button>}
         </nav>
@@ -445,7 +445,7 @@ export default function App() {
               {request === 'invalid' || tab === 'invalid' ? <><h1>This payment link is broken.</h1><p>Part of it is missing or was changed. Ask for a new one before you pay anything.</p></>
                 : request ? <><h1>{request.shop ? `Pay ${request.name ?? 'the shop'}` : `${request.name ?? 'Someone'} is asking for ${requestAmount(request)}`}</h1><p>It goes straight from your wallet to theirs. JellyPay never holds it.</p></>
                 : view === 'send' ? <><h1>Send some jelly</h1><p>Pay a friend, or share a link to get paid back.</p></>
-                : <><h1>Pay with Jelly.</h1>{DOLLARS_ON ? <><p>Pay for online orders and send friends cash, using the jelly already in your wallet.</p><div className="row"><button type="button" className="button light" onClick={() => go('#order')}>Pay for an order</button><button type="button" className="button outline" onClick={() => go('#cash')}>Send cash</button></div></> : CARDS_ON ? <><p>Spend the jelly in your wallet at Taco Bell, Uber Eats and Starbucks, or take it at your own shop.</p><div className="row"><button type="button" className="button light" onClick={() => go('#spend')}>Spend jelly</button><button type="button" className="button outline" onClick={() => go('#shop')}>Take payments</button></div></>
+                : <><h1>Pay with Jelly.</h1>{ORDERS_ON && CASH_ON ? <><p>Pay for online orders and send friends cash, using the jelly already in your wallet.</p><div className="row"><button type="button" className="button light" onClick={() => go('#order')}>Pay for an order</button><button type="button" className="button outline" onClick={() => go('#cash')}>Send cash</button></div></> : CARDS_ON ? <><p>Spend the jelly in your wallet at Taco Bell, Uber Eats and Starbucks, or take it at your own shop.</p><div className="row"><button type="button" className="button light" onClick={() => go('#spend')}>Spend jelly</button><button type="button" className="button outline" onClick={() => go('#shop')}>Take payments</button></div></>
                   : <><p>One button to check out online, at the counter or with a tap, using the jelly already in your wallet.</p><div className="row"><button type="button" className="button light" onClick={() => go('#shop')}>Take payments</button><button type="button" className="button outline" onClick={() => go('#send')}>Send jelly</button></div></>}</>}
             </div>
             {request === 'invalid' || tab === 'invalid' ? <div className="stage"><button type="button" className="button light" onClick={leave}>Go to JellyPay</button></div>
@@ -465,6 +465,8 @@ export default function App() {
           <div className="address"><code>{COIN}</code><div className="row"><CopyButton text={COIN} label="Copy address" className="button" /><a className="button ghost" href={`https://solscan.io/token/${COIN}`} target="_blank" rel="noreferrer">See it on Solscan</a></div></div>
         </section>
       )}
+
+      {ORDERS_ON && <OrderIntro onOpen={() => go('#order')} />}
 
       {SPLIT_ON && <SplitIntro onOpen={() => go('#split')} />}
 
@@ -508,7 +510,7 @@ export default function App() {
       </>}
 
       <footer>
-        <p>JellyPay is an independent project. It is not run or approved by JellyJelly, Jelly Terminal, Venmo or Help Somebody{(CARDS_ON || view === 'spend') && ', or by Bitrefill or the shops whose cards it sells'}{(DOLLARS_ON || view === 'order' || view === 'cash') && ', or by Laso Finance, PayPal or any store you pay'}, or by the charities it lists. Coin prices can fall fast, and payments can’t be undone.</p>
+        <p>JellyPay is an independent project. It is not run or approved by JellyJelly, Jelly Terminal, Venmo or Help Somebody{(CARDS_ON || view === 'spend') && ', or by Bitrefill or the shops whose cards it sells'}{(ORDERS_ON || CASH_ON || view === 'order' || view === 'cash') && ', or by Laso Finance, PayPal or any store you pay'}, or by the charities it lists. Coin prices can fall fast, and payments can’t be undone.</p>
         <p>{X_HANDLE && <a href={`https://x.com/${X_HANDLE}`} target="_blank" rel="noreferrer">JellyPay on X</a>} <a href={CODE_URL} target="_blank" rel="noreferrer">Our code</a> <a href={PAYMENTS_URL} target="_blank" rel="noreferrer">Payments on Solana</a> <a href="https://jellyterminal.fun" target="_blank" rel="noreferrer">Jelly Terminal</a> <a href="https://jup.ag" target="_blank" rel="noreferrer">Prices from Jupiter</a></p>
       </footer>
 
