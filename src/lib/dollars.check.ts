@@ -26,7 +26,7 @@ async function holder(id: TokenId, need: bigint) {
   throw new Error(`No wallet found with enough ${id}`)
 }
 
-it.each([['card', 500], ['card', 2753], ['card', 5000], ['link', 1000], ['link', 5777], ['link', 20_000], ['venmo', 500], ['venmo', 4713], ['paypal', 20_000]] as [Kind, number][])('Laso still charges what we show for %s %i', async (kind, cents) => {
+it.each([['card', 500], ['card', 2753], ['card', 5000], ['link', 1000], ['link', 3333], ['link', 5000], ['venmo', 500], ['venmo', 4713], ['paypal', 5000]] as [Kind, number][])('Laso still charges what we show for %s %i', async (kind, cents) => {
   expect(checkTerms(await ask(kind, cents), kind, cents, PublicKey.default)).toBeInstanceOf(PublicKey)
 }, 30_000)
 it('Laso’s wallet can receive USDC', async () => expect((await fetchBalances(c, new PublicKey(LASO_WALLET))).usdc).toBeGreaterThan(0n), 30_000)

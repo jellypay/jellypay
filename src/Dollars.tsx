@@ -181,6 +181,11 @@ function Agree({ agreed, tried, onChange, children }: { agreed: boolean; tried: 
   )
 }
 
+/** People are about to spend real money on something new, so this sits above the pay button. */
+const Beta = ({ children }: { children: ReactNode }) => (
+  <p className="beta"><b>This is a beta.</b> We’ve tested it without real money, and the first real payments are starting now. {children} {X_HANDLE ? <a href={`https://x.com/${X_HANDLE}`} target="_blank" rel="noreferrer">message us on X</a> : `email ${LASO_HELP}`}.</p>
+)
+
 function AmountInput({ value, onChange, label, invalid, inputRef, nudge }: { value: string; onChange: (v: string) => void; label: string; invalid: boolean; inputRef: React.RefObject<HTMLInputElement | null>; nudge: string }) {
   return (
     <Jelly nudge={value + nudge}>
@@ -389,7 +394,7 @@ export function OrderPage(p: Shared) {
             <AmountInput value={value} onChange={setValue} label="Order total in dollars" invalid={tried && !!wrong} inputRef={amountRef} nudge="" />
             <div className="panel">
               <p id="amount-help" className={(tried || over) && wrong ? 'field-error' : 'hint'} role="alert">{(tried || over) && wrong ? wrong : 'Use the final total, with tax and shipping.'}</p>
-              <p className="beta"><b>This is a beta.</b> We’ve tested it without real money, and the first real orders are starting now. Start small. If your card doesn’t show up, {X_HANDLE ? <a href={`https://x.com/${X_HANDLE}`} target="_blank" rel="noreferrer">message us on X</a> : `email ${LASO_HELP}`}.</p>
+              <Beta>Start small. If your card doesn’t show up,</Beta>
               <label className="agree"><input type="checkbox" checked={tip} onChange={(e) => setTip(e.target.checked)} /><span>It’s a restaurant or delivery. Add 20%, because they hold extra for the tip.{tip && typed > 0 && <b> Card: {money(cents)}</b>}</span></label>
               <PayBox order={{ kind: 'card', cents }} ok={!wrong} onCheck={check} {...box}>
                 <Agree agreed={agreed} tried={tried} onChange={setAgreed}>I’m 18 or older and this is a US store.</Agree>
@@ -412,20 +417,30 @@ export function OrderPage(p: Shared) {
   )
 }
 
-const WAYS: { kind: Exclude<Kind, 'card'>; label: string }[] = [{ kind: 'link', label: 'Debit card' }, { kind: 'venmo', label: 'Venmo' }, { kind: 'paypal', label: 'PayPal' }]
+const WAYS: { kind: Exclude<Kind, 'card'>; label: string }[] = [{ kind: 'venmo', label: 'Venmo' }, { kind: 'paypal', label: 'PayPal' }, { kind: 'link', label: 'Debit card' }]
+
+/** The front page's introduction: what leaves your wallet, and what lands on their side. */
+export function CashIntro({ onOpen }: { onOpen: () => void }) {
+  return (
+    <section className="split-home turned" id="send-cash">
+      <div><h2>Jelly in. Venmo out.</h2><p>Pay a friend from your wallet, and dollars land in their Venmo, in their PayPal or on their debit card. It’s in beta, US only, and goes up to ${LIMITS.venmo[1]} for now.</p><button type="button" className="button" onClick={onOpen}>Send cash</button></div>
+      <dl className="both-ends" aria-hidden="true"><div><dt>You send</dt><dd>Jelly <CardJelly /></dd></div><div><dt>Jane gets</dt><dd>$25 in Venmo</dd></div></dl>
+    </section>
+  )
+}
 
 export function CashPage(p: Shared) {
   const { publicKey } = useWallet()
   const signIn = useSignIn()
   const { orders, open, show, box, save, drop } = useOrders(p)
-  const [kind, setKind] = useState<Exclude<Kind, 'card'>>('link')
+  const [kind, setKind] = useState<Exclude<Kind, 'card'>>('venmo')
   const [value, setValue] = useState('')
   const [id, setId] = useState(''), [first, setFirst] = useState(''), [last, setLast] = useState('')
   const [agreed, setAgreed] = useState(false)
   const [tried, setTried] = useState(false)
   const [idCheck, setIdCheck] = useState<{ url?: string; review?: string } | null>(null)
   const amountRef = useRef<HTMLInputElement>(null)
-  const cents = toCents(value || '0'), wrong = amountError(kind, cents, kind === 'link' ? 'Debit card payments' : 'Payments'), owner = publicKey?.toBase58()
+  const cents = toCents(value || '0'), wrong = amountError(kind, cents, kind === 'link' ? 'Debit card payments' : 'Payments'), over = cents > LIMITS[kind][1] * 100, owner = publicKey?.toBase58()
   const cleanId = kind === 'venmo' ? phoneOk(id) : emailOk(id), a = nameOk(first), b = nameOk(last), named = kind === 'link' || !!(cleanId && a && b)
   useEffect(() => setIdCheck(null), [owner, kind])
   const check = () => {
@@ -447,13 +462,13 @@ export function CashPage(p: Shared) {
   return (
     <>
       <main className="hero compact tall">
-        <div className="pitch"><h1>You send jelly, they get cash</h1><p>Real dollars on their debit card, Venmo or PayPal. They don’t need a wallet or any coins. US only for now.</p></div>
+        <div className="pitch"><h1>You send jelly, they get cash</h1><p>Real dollars in their Venmo, in their PayPal or on their debit card. They don’t need a wallet or any coins. US only for now.</p></div>
         {open ? <Receipt key={open.id} order={open} onSave={save} onDrop={drop} onAgain={() => { setValue(''); setTried(false); show(null) }} /> : (
           <form className="stage" noValidate onSubmit={(e) => e.preventDefault()}>
             <AmountInput value={value} onChange={setValue} label="Amount they get, in dollars" invalid={tried && !!wrong} inputRef={amountRef} nudge={kind} />
             <div className="panel">
               <div className="modes thirds" role="group" aria-label="Where the money goes">{WAYS.map((w) => <button type="button" key={w.kind} aria-pressed={kind === w.kind} onClick={() => { setKind(w.kind); setId(''); setTried(false) }}>{w.label}</button>)}</div>
-              <p id="amount-help" className={(tried || cents > 20_000) && wrong ? 'field-error' : 'hint'} role="alert">{(tried || cents > 20_000) && wrong ? wrong : kind === 'link' ? 'You get a link to send them. They type in their own card, so you never see it.' : 'You need a one-time ID check. They don’t.'}</p>
+              <p id="amount-help" className={(tried || over) && wrong ? 'field-error' : 'hint'} role="alert">{(tried || over) && wrong ? wrong : kind === 'link' ? 'You get a link to send them. They type in their own card, so you never see it.' : 'You need a one-time ID check. They don’t.'}</p>
               {kind !== 'link' && <>
                 <div className="field"><label htmlFor="person">{kind === 'venmo' ? 'Their Venmo phone number' : 'Their PayPal email'}</label>
                   <input id="person" type={kind === 'venmo' ? 'tel' : 'email'} autoComplete="off" value={id} aria-invalid={tried && !cleanId} aria-describedby="person-help" onChange={(e) => setId(e.target.value)} />
@@ -464,7 +479,8 @@ export function CashPage(p: Shared) {
                 </div>
                 <p id="name-help" className="field-error" role="alert">{tried && (!a || !b) && 'Enter both names using only the letters A to Z.'}</p>
               </>}
-              {!wrong && <dl className="rows"><div><dt>They get</dt><dd>{money(cents)}</dd></div><div><dt>{LASO}’s fee</dt><dd>{money(feeCents(kind, cents))}</dd></div><div><dt>You pay</dt><dd>{money(cents + feeCents(kind, cents))}</dd></div></dl>}
+              <Beta>{kind === 'link' ? 'Start small. If the link doesn’t work,' : `Start small, and check ${kind === 'venmo' ? 'the phone number' : 'the email'} twice. If the money doesn’t arrive,`}</Beta>
+              {!wrong && <dl className="rows">{kind !== 'link' && named && <div><dt>To</dt><dd>{a} {b}, {kind === 'venmo' ? cleanId!.replace(/(...)(...)(....)/, '($1) $2-$3') : cleanId}</dd></div>}<div><dt>They get</dt><dd>{money(cents)}</dd></div><div><dt>{LASO}’s fee</dt><dd>{money(feeCents(kind, cents))}</dd></div><div><dt>You pay</dt><dd>{money(cents + feeCents(kind, cents))}</dd></div></dl>}
               {idCheck && <div className="id-check" role="status"><b>{idCheck.review === 'pending' ? 'Your ID is being checked' : 'One quick ID check first'}</b><p>{LASO} has to check who is sending. You do it once, on their page, and we never see it. Nothing has been paid.</p>
                 {idCheck.url && <a className="button" href={idCheck.url} target="_blank" rel="noreferrer">Open the ID check</a>}<p className="hint">When it’s done, come back and pay.</p></div>}
               <PayBox key={kind} order={{ kind, cents, ...(kind !== 'link' && named && { person: { id: cleanId!, first: a!, last: b! } }) }} ok={!wrong} onCheck={check} before={kind === 'link' ? undefined : before} {...box}>

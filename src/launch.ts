@@ -33,8 +33,8 @@ export const MARKET_ON: boolean = false
 /** Paying store orders, in beta. The page is always at #order. This puts it in the menu and on the front page. */
 export const ORDERS_ON: boolean = true
 
-/** Sending cash. The page is always at #cash. This puts it in the menu, and in the front page's first lines when orders are on too. */
-export const CASH_ON: boolean = false
+/** Sending cash, in beta. The page is always at #cash. This puts it in the menu and on the front page. */
+export const CASH_ON: boolean = true
 
 /** Splitting a bill. The page is always at #split. This puts it in the menu and on the front page. */
 export const SPLIT_ON: boolean = true

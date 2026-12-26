@@ -11,8 +11,8 @@ import { getToken } from './tokens'
 export type Kind = 'card' | 'link' | 'venmo' | 'paypal'
 export const LASO = 'Laso Finance', LASO_TERMS = 'https://laso.finance/user-agreement', LASO_HELP = 'support@laso.finance'
 
-/** In dollars. Laso itself goes higher. This is our own ceiling while it's new, and lower on store orders while they're in beta. Keep in step with api/dollars.js. */
-export const LIMITS: Record<Kind, [number, number]> = { card: [5, 50], link: [10, 200], venmo: [5, 200], paypal: [5, 200] }
+/** In dollars. Laso itself goes higher. This is our own ceiling while it's in beta. Keep in step with api/dollars.js. */
+export const LIMITS: Record<Kind, [number, number]> = { card: [5, 50], link: [10, 50], venmo: [5, 50], paypal: [5, 50] }
 
 /** Laso's published fees, rounded up to the cent as it does: none on cards, 4.8% on links, 4.9% on Venmo and PayPal, $1.50 at least. */
 export const feeCents = (kind: Kind, cents: number) => (kind === 'card' ? 0 : Math.max(150, Math.ceil((cents * (kind === 'link' ? 48 : 49)) / 1000)))
